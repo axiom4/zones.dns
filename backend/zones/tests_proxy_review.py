@@ -310,3 +310,37 @@ class ProxyHardeningTests(TestCase):
         a, b = asyncio.run(go())
         self.assertEqual(bytes(b.got), b'req')
         self.assertEqual(bytes(a.got), b'resp')
+
+    def test_pipe_ends_when_a_socket_timed_out_and_does_not_spin(self):
+        """A connection the kernel gave up on (ETIMEDOUT) makes every read raise TimeoutError at once, with no wait."""
+        import errno
+        class Dead:
+            reads = 0
+            async def read(self, n=65536, timeout=None):
+                Dead.reads += 1
+                if Dead.reads > 100:  # the pipe read it again and again: stop it, so the test fails instead of hanging
+                    raise RuntimeError('spinning')
+                raise TimeoutError(errno.ETIMEDOUT, 'Connection timed out')
+            async def write(self, data):
+                pass
+
+        class Quiet:
+            async def read(self, n=65536, timeout=None):
+                await asyncio.sleep(3600)
+            async def write(self, data):
+                pass
+
+        async def go():
+            beats = 0
+            async def beat():
+                nonlocal beats
+                while True:
+                    beats += 1
+                    await asyncio.sleep(0)
+            t = asyncio.create_task(beat())
+            await asyncio.sleep(0)
+            await asyncio.wait_for(ps._pipe(Dead(), Quiet()), 2)
+            t.cancel()
+            return beats
+        self.assertGreaterEqual(asyncio.run(go()), 1)
+        self.assertEqual(Dead.reads, 1)

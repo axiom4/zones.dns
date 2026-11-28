@@ -1393,9 +1393,14 @@ async def _pipe(a, b):
 
     async def copy(src, dst):
         while True:
+            t = time.monotonic()
             try:
                 data = await src.read(65536, TUNNEL_IDLE)
             except TimeoutError:
+                if time.monotonic() - t < TUNNEL_IDLE:
+                    # not the idle timeout: the socket's ETIMEDOUT (a peer gone, TCP keep-alive), which every read raises again at once.
+                    # Read again, it spun the event loop at 100% CPU and grew the error's traceback by gigabytes.
+                    raise
                 if time.monotonic() - last[0] < TUNNEL_IDLE:
                     continue  # the other direction is busy (a download): not idle
                 return
