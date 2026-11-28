@@ -18,6 +18,9 @@ LimitNOFILE=65536
 MemoryMax=3G
 MemorySwapMax=0
 OOMPolicy=continue
+# glibc gives each thread that allocates an arena of its own (up to 8 per core): with ~50 threads a worker grew ~15 MB an hour
+# in memory freed but never given back. Two arenas keep it flat; the proxy's work is on one event loop, so they cost no speed.
+Environment=MALLOC_ARENA_MAX=2
 CapabilityBoundingSet=
 AmbientCapabilities=
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
