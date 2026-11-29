@@ -1265,6 +1265,33 @@ class UploadAndWebSocketTests(TestCase):
         threading.Thread(target=run, daemon=True).start()
         return lst.getsockname()[1]
 
+    def test_an_upload_given_up_on_leaves_no_unretrieved_error(self):
+        """A server that never answers: the upload times out, and asyncio must not log 'Future exception was never retrieved'."""
+        import gc
+        from unittest import mock
+        from .proxy import upload as up
+
+        class Silent:
+            async def write(self, data):
+                pass
+
+            async def read(self, n=65536, timeout=None):
+                await asyncio.Event().wait()
+
+        async def body():
+            yield b'x'
+
+        async def go():
+            logged = []
+            asyncio.get_running_loop().set_exception_handler(lambda loop, ctx: logged.append(ctx['message']))
+            with mock.patch.object(up, 'CONTINUE_WAIT', 0.01), self.assertRaises(TimeoutError):
+                await up.upload(Silent(), 'PUT', '/', [('Host', 'x')], body(), 0.05)
+            for _ in range(5):
+                await asyncio.sleep(0)
+            gc.collect()
+            return logged
+        self.assertEqual(asyncio.run(go()), [])
+
     def test_a_refused_upload_gets_the_servers_answer(self):
         got = {}
 

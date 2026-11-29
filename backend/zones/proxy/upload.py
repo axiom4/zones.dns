@@ -138,6 +138,7 @@ async def upload(stream, method, target, headers, body, read_timeout):
         waiter.cancel()
         if not final.done():
             reader.cancel()
+            final.cancel()  # else the reader hands it its CancelledError, which nobody reads: 'Future exception was never retrieved'
     if not isinstance(ev, h11.Response):
         raise ConnectionError('the server closed the connection without an answer')
     return H1Response(conn, stream, ev, read_timeout)
