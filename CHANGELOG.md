@@ -1,7 +1,7 @@
 # Changelog
 
-## Unreleased
-- **Upgrading:** `GET /api/records/` answers `{count, next, previous, results}` (100 rows by default, `limit` up to 500, `offset`) instead of a plain array: scripts that read it must read `results` and follow `next`. It also takes `q` (words), `sort` and `desc`. Publish the new GUI build with the new backend.
+## 1.5.1 — 2026-11-29
+- **Upgrading from 1.5.0:** no migrations. `GET /api/records/` answers `{count, next, previous, results}` (100 rows by default, `limit` up to 500, `offset`) instead of a plain array: scripts that read it must read `results` and follow `next`. It also takes `q` (words), `sort` and `desc`. Copy `deploy/systemd/dns-proxy.service` again and run `systemctl daemon-reload` (memory limit, `MALLOC_ARENA_MAX=2`); on a Raspberry Pi the limit needs `cgroup_enable=memory` in `/boot/firmware/cmdline.txt` and a reboot. Restart `runproxy` and gunicorn and publish the new GUI build with the new backend.
 - **Added**
   - *Device story*: a *Log* button on every domain of *Today vs usual* and *Blocked domains* opens the DNS log of the device filtered by that name (only the blocked queries from the blocked list). An hour of the *Activity* box that has queries is a link: it opens the log of the device for that hour (Enter does the same on the selected hour).
   - DNS log: `since` and `until` (ISO 8601 with offset) filter by time, in the API (`/api/logs/`, `grouped`, `hourly`) and in the page address; the page shows the range with a *Remove filter* button.
