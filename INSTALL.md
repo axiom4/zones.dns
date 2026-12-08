@@ -1,6 +1,6 @@
 # Installing Zones.dns in production
 
-Complete guide for a server install: PostgreSQL or MySQL/MariaDB, Redis, nginx, supervisor. Commands are for Debian/Ubuntu; adjust package names and paths for other systems. For a development setup see the README.
+Complete guide for a server install: PostgreSQL or MySQL/MariaDB, Redis, nginx, supervisor. Commands are for Debian/Ubuntu; for Fedora see [Fedora](#fedora) at the end, for other systems adjust package names and paths. For a development setup see the README.
 
 ## 1. Before you start
 
@@ -504,6 +504,82 @@ For cities and a map that work offline, download the `.mmdb` files into `/opt/dn
 | HTTP/3 does not work | UDP 443 is blocked, or nginx lacks `http_v3`; browsers fall back to HTTP/2 by themselves, so the site still works. |
 | Redis errors in the log | Wrong `REDIS_URL` or password. The DNS daemon keeps working (it asks the upstream directly). |
 | Sign-in fails right after an API restart | The key changed; the GUI fetches it again and retries once. A second failure: reload the page. |
+
+## Fedora
+
+Tested on Fedora 45 Server (aarch64, SELinux enforcing, firewalld). Follow the numbered steps above; this section lists only what differs on Fedora, step by step.
+
+**1. Packages.**
+```sh
+sudo dnf install git python3.13 postgresql-server postgresql-contrib valkey nginx nginx-mod-stream cronie
+```
+- Python: the default `python3` can be newer than the version the pinned packages ship wheels for (Fedora 45 has 3.15). Create the venv with a version they support: `python3.13 -m venv /opt/dns/.venv` in step 3.
+- `postgresql-contrib` gives `pg_trgm` (migration 0031); Fedora's nginx is built with `http_v3`; the DoT `stream` block needs `nginx-mod-stream`.
+- Redis is Valkey on Fedora (same protocol, same `REDIS_URL`).
+
+**2. TLS.** Fedora keeps certificates in `/etc/pki/tls/certs/` and keys in `/etc/pki/tls/private/` (SELinux label `cert_t`, which nginx may read). Use those paths in the virtual host and in `dns-dot.conf`, and after copying the files:
+```sh
+sudo restorecon -v /etc/pki/tls/certs/dns.example.com.pem /etc/pki/tls/private/dns.example.com.key
+```
+
+**3. System user.** As in step 3. The user's home is `/opt/dns` (mode `700`): run every command that touches it as `dns` (`sudo -u dns -H bash -lc '...'`), not as your own user with `cd /opt/dns`.
+
+**4. PostgreSQL.** The cluster is not created by the package, and local TCP connections use `ident`, which refuses the `dns` password:
+```sh
+sudo postgresql-setup --initdb
+sudo sed -i -E 's/^(host\s+all\s+all\s+(127\.0\.0\.1\/32|::1\/128)\s+)ident/\1scram-sha-256/' /var/lib/pgsql/data/pg_hba.conf
+sudo systemctl enable --now postgresql
+```
+Then create the user and the database as in step 4 (`sudo -u postgres psql`, run from a directory `postgres` can read, e.g. `cd /tmp`). The data directory is `/var/lib/pgsql/data`; to use `deploy/tuning/postgresql-dns-tuning.conf`, add `include_dir = 'conf.d'` to its `postgresql.conf` and put the file in `/var/lib/pgsql/data/conf.d/` (owner `postgres`).
+
+**5. Valkey.** Settings of step 5 in `/etc/valkey/valkey.conf` (it already listens on `127.0.0.1 -::1`), then `sudo systemctl enable --now valkey`. The units in `deploy/systemd/` start after `redis-server.service`: add `valkey.service` to their `After=` line.
+
+**7. nginx.** There is no `sites-available`: copy the virtual host to `/etc/nginx/conf.d/dns.example.com.conf`. Fedora's `nginx.conf` has a default server on port 80 that comes first: add `default_server` to the two `listen 80` lines of the virtual host, or requests by IP address and WPAD do not reach it. For DoT, `stream` must be in the main context, not under `http`:
+```sh
+sudo mkdir -p /etc/nginx/stream.d
+sudo cp /opt/dns/app/deploy/nginx/dns-dot.conf /etc/nginx/stream.d/     # edit the ssl_* paths
+echo 'include /etc/nginx/stream.d/*.conf;' | sudo tee -a /etc/nginx/nginx.conf
+```
+SELinux: nginx may not connect to gunicorn or to the DNS daemon, nor listen on 853 (labelled `dns_port_t`), until you allow it:
+```sh
+sudo setsebool -P httpd_can_network_connect 1
+sudo semanage port -m -t http_port_t -p tcp 853
+sudo restorecon -R /var/www/dns
+sudo nginx -t && sudo systemctl enable --now nginx
+```
+
+**Node.js for the build, as `dns`.** Use nvm in the home of `dns`, with the Node LTS and the npm of `packageManager` in `frontend/package.json`:
+```sh
+sudo -u dns -H bash -c 'cd /opt/dns && git clone https://github.com/nvm-sh/nvm.git .nvm && cd .nvm && git checkout $(git describe --abbrev=0 --tags --match "v[0-9]*" $(git rev-list --tags --max-count=1))'
+sudo -u dns -H bash -c 'printf "%s\n" "export NVM_DIR=\"\$HOME/.nvm\"" "[ -s \"\$NVM_DIR/nvm.sh\" ] && . \"\$NVM_DIR/nvm.sh\"" >> /opt/dns/.bash_profile'
+sudo -u dns -H bash -lc 'cd /opt/dns && nvm install --lts && nvm alias default "lts/*" && npm install -g npm@12.2.3'
+sudo -u dns -H bash -lc 'cd /opt/dns/app/frontend && npm ci && npx ng build && rsync -a --delete dist/frontend/browser/ /var/www/dns/frontend/'
+```
+`/var/www/dns/frontend` and `/var/www/dns/static` belong to `dns` (`sudo install -d -o dns -g dns /var/www/dns/frontend /var/www/dns/static` before the first build). The nvm lines go in `.bash_profile`, read by the login shell of `bash -lc`.
+
+**8. systemd.** The units of `deploy/systemd/` work unchanged (with the `After=` of step 5); SELinux runs them as `unconfined_service_t`, no policy is needed. `systemd-resolved` listens on `127.0.0.53:53` and `127.0.0.54:53`, so `rundns --address 0.0.0.0` fails with *Address already in use*: turn its stub off (the host keeps resolving through `/run/systemd/resolve/resolv.conf`):
+```sh
+sudo mkdir -p /etc/systemd/resolved.conf.d
+printf '[Resolve]\nDNSStubListener=no\n' | sudo tee /etc/systemd/resolved.conf.d/no-stub.conf
+sudo ln -sf ../run/systemd/resolve/resolv.conf /etc/resolv.conf
+sudo systemctl restart systemd-resolved
+```
+
+**DHCP.** The interface names are not `eth0` (e.g. `enp1s0`, `enu1u3c2`): set *Interface* in the DHCP page to the one on the LAN (`ip -br a`). A server that hands out addresses must not take its own from DHCP: give it a static address with NetworkManager, e.g.
+```sh
+sudo nmcli con mod "Wired connection 1" ipv4.method manual ipv4.addresses 192.0.2.10/24 ipv4.gateway 192.0.2.1 ipv4.dns "127.0.0.1 192.0.2.1" ipv4.ignore-auto-dns yes
+sudo nmcli dev reapply enp1s0
+```
+
+**9. Firewall (firewalld).** The default zone of Fedora Server opens only SSH and Cockpit:
+```sh
+for s in dns dns-over-tls http https dhcp dhcpv6; do sudo firewall-cmd --permanent --add-service=$s; done
+sudo firewall-cmd --permanent --add-port=443/udp --add-port=8080/tcp     # HTTP/3; the proxy
+sudo firewall-cmd --reload
+```
+To limit them to the LAN, put the services in a zone with `--add-source=<your network>` instead of the default zone.
+
+**14. Cron and the rest.** `sudo systemctl enable --now crond`; the jobs of section 11 (`crontab -u dns`) and `/etc/cron.d/dns-postgres-maintenance` work as they are. `deploy/tuning/99-dns.sysctl.conf` goes in `/etc/sysctl.d/`. Ping from the GUI works without extra setup: Fedora allows unprivileged ICMP to every group (`net.ipv4.ping_group_range = 0 2147483647`).
 
 ## Tuning
 

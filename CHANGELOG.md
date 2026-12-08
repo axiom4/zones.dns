@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Changed** (docs)
+  - `INSTALL.md`: a *Fedora* section (tested on Fedora 45 Server, SELinux enforcing): packages (`python3.13`, PostgreSQL 18, Valkey, `nginx-mod-stream`), `pg_hba` with `scram-sha-256`, certificates in `/etc/pki/tls`, nginx in `conf.d` with the `stream` include, the SELinux booleans and port, `systemd-resolved` freeing port 53, firewalld, a static address with NetworkManager, and the frontend build as user `dns` with nvm and the Node LTS.
+
 ## 1.5.1 — 2026-11-29
 - **Upgrading from 1.5.0:** no migrations. `GET /api/records/` answers `{count, next, previous, results}` (100 rows by default, `limit` up to 500, `offset`) instead of a plain array: scripts that read it must read `results` and follow `next`. It also takes `q` (words), `sort` and `desc`. Copy `deploy/systemd/dns-proxy.service` again and run `systemctl daemon-reload` (memory limit, `MALLOC_ARENA_MAX=2`); on a Raspberry Pi the limit needs `cgroup_enable=memory` in `/boot/firmware/cmdline.txt` and a reboot. Restart `runproxy` and gunicorn and publish the new GUI build with the new backend.
 - **Added**
