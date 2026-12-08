@@ -43,3 +43,4 @@ Thumbs.db
 
 # Release artifacts
 release/
+.claude-flow
