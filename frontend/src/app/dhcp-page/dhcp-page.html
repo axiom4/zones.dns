@@ -75,6 +75,7 @@
       <details class="group" [open]="sectionOpen(s)">
         <summary>{{ s.title }}@if (hasErr(s)) { <span class="bad"> (check the errors)</span> }</summary>
         @if (s.intro) { <p class="help">{{ s.intro }}</p> }
+        @if (s.id === 'relay') { <app-dhcp-networks [model]="cfg()" [error]="errs()['DHCP_SUBNETS']" /> }
         <app-settings-fields prefix="dh" [fields]="s.fields" [model]="cfg()" [errs]="errs()" />
       </details>
     }

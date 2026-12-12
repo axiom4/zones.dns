@@ -15,6 +15,7 @@ import { pingSummary } from '../ping-live/ping-summary';
 import { Ping } from '../services/ping';
 import { StepUp } from '../services/step-up';
 import { Ui } from '../services/ui';
+import { DhcpNetworks } from './dhcp-networks';
 import { SettingField, SettingsFields, changed } from './settings-fields';
 
 interface Section { id: string; title: string; intro?: string; fields: SettingField[]; open?: (c: DhcpSettings) => boolean }
@@ -62,9 +63,7 @@ const SECTIONS: Section[] = [
     { key: 'DHCP_BOOT_SERVER', label: 'Boot server', term: 'TFTP', help: 'Address or name of the TFTP server. Empty: none.' },
     { key: 'DHCP_BOOT_FILE', label: 'Boot file', help: 'File the computer loads from the boot server. Empty: none.' },
   ] },
-  { id: 'relay', title: 'Other networks', fields: [
-    { key: 'DHCP_SUBNETS', kind: 'textarea', label: 'Other interfaces or relayed networks', term: 'JSON', ph: '[{"network": "10.1.0.0/24", "range": "10.1.0.10-10.1.0.99"}]',
-      help: 'A JSON list; each item needs network and range, and may set router, dns, domain, lease, ntp, search, routes, mtu, boot_server, boot_file, reservations. For an interface of this server add interface and server (its address there); without them the network is reached through a relay.' },
+  { id: 'relay', title: 'Other networks', intro: 'More networks: on another interface of this server, or behind a relay.', open: c => !!c.DHCP_SUBNETS, fields: [
     { key: 'DHCP_LEASEQUERY', label: 'Who may ask who holds an address', term: 'Leasequery', wide: true, ph: 'empty: nobody', help: 'Addresses or networks, e.g. a relay agent. Separated by spaces or commas.' },
   ] },
   { id: 'rel', title: 'Reliability', fields: [
@@ -76,7 +75,7 @@ const SECTIONS: Section[] = [
 
 @Component({
   selector: 'app-dhcp-page',
-  imports: [FormsModule, RouterLink, RouterLinkActive, DhcpReservations, DhcpReservations6, DhcpNeighbors, PingLive, SettingsFields, DaemonStatusLine],
+  imports: [FormsModule, RouterLink, RouterLinkActive, DhcpReservations, DhcpReservations6, DhcpNeighbors, PingLive, SettingsFields, DaemonStatusLine, DhcpNetworks],
   templateUrl: './dhcp-page.html',
 })
 export class DhcpPage {
@@ -139,7 +138,7 @@ export class DhcpPage {
     if (!this.dirty()) { dlg.close(); return; }
     this.ui.ask('Discard your changes?', 'The DHCP settings you changed are not saved.', () => dlg.close(), 'Discard changes');
   }
-  hasErr(s: Section) { return s.fields.some(f => this.errs()[f.key]); }
+  hasErr(s: Section) { return s.fields.some(f => this.errs()[f.key]) || (s.id === 'relay' && !!this.errs()['DHCP_SUBNETS']); }
   sectionOpen(s: Section) { return !!s.open?.(this.cfg()) || this.hasErr(s); }
 
   saveSettings() {

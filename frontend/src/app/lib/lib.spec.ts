@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import nacl from 'tweetnacl';
+import { parseNetworks, setField, writeNetworks } from './dhcp-networks.ts';
 import { errorText, fieldErrors } from './error-text.ts';
 import { byMinute } from './activity.ts';
 import { countryName, flag } from './geo-util.ts';
@@ -115,4 +116,13 @@ test('blockLayer: the layer of a proxy block, from the log reason', () => {
   assert.equal(blockLayer('popup-url: /popunder.js'), 'Popup rule');
   assert.equal(blockLayer('custom-rule: /banner-x/'), 'Your rule');
   for (const none of ['', 'Internal error: boom', 'DNS lookup failed']) assert.equal(blockLayer(none), '', none);
+});
+
+test('DHCP networks: the form edits the JSON setting without losing keys', () => {
+  assert.deepEqual(parseNetworks(''), []);
+  for (const bad of ['nope', '{}', '[1]', '[[]]']) assert.equal(parseNetworks(bad), null, bad);
+  const list = parseNetworks('[{"network": "10.1.0.0/24", "wpad_url": "http://x/", "router": "10.1.0.1"}]')!;
+  assert.deepEqual(setField(list, 0, 'router', ''), [{ network: '10.1.0.0/24', wpad_url: 'http://x/' }]);
+  assert.deepEqual(setField(list, 0, 'lease', 600)[0]['lease'], 600);
+  assert.equal(writeNetworks([]), '');
 });
