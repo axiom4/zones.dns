@@ -2,60 +2,54 @@ import { Component, ElementRef, inject, input, output, signal, viewChild } from 
 import { Api } from '../api/api';
 import { dhcpInterfacesList } from '../api/functions';
 import { DhcpInterface } from '../api/models';
+import { interfaceNames, matchInterfaces, toggleName } from '../lib/dhcp-networks';
 import { Ui } from '../services/ui';
 
-/** The interfaces of a setting, chosen in a popup from the ones the server has. */
+/** The interfaces of a setting: a multiselect with a search box, over the ones the server has. */
 @Component({
   selector: 'app-interface-picker',
+  host: { '(document:click)': 'outside($event)' },
   template: `
-<div class="if-pick">
-  <output [id]="inputId()">{{ value() || 'none' }}</output>
-  <button class="ghost" type="button" (click)="open()" [attr.aria-describedby]="describedBy()" [attr.aria-label]="'Choose ' + label()">Choose…</button>
-</div>
-<dialog #dlg class="confirm form-dialog" [attr.aria-labelledby]="inputId() + '-t'">
-  <h3 [id]="inputId() + '-t'">{{ label() }}</h3>
-  @for (i of rows(); track i.name) {
-    <label class="check">
-      <input type="checkbox" [checked]="picked().has(i.name)" (change)="toggle(i.name)">
-      <b>{{ i.name }}</b> <span class="soft">{{ i.addresses.join(', ') }}{{ i.up ? '' : ' (down or not on this server)' }}</span>
-    </label>
-  } @empty { <p class="soft">No interfaces.</p> }
-  <div class="actions">
-    <button class="ghost" type="button" (click)="dlg.close()">Cancel</button>
-    <button class="primary" type="button" (click)="apply()">Use these</button>
+<details #box class="ms" (toggle)="box.open && load()" (keydown.escape)="close($event)">
+  <summary [id]="inputId()" [attr.aria-describedby]="describedBy()" [attr.aria-label]="label() + ': ' + (names().join(', ') || 'none')">
+    @for (n of names(); track n) { <span class="ms-chip">{{ n }}</span> } @empty { <span class="soft">none</span> }
+  </summary>
+  <div class="ms-panel">
+    <input type="search" placeholder="Search name or address" autocomplete="off" [attr.aria-label]="'Search ' + label()"
+           (input)="q.set($any($event.target).value)" (keydown.enter)="$event.preventDefault()">
+    <div class="ms-list" role="group" [attr.aria-label]="label()">
+      @for (i of shown(); track i.name) {
+        <label class="check">
+          <input type="checkbox" [checked]="names().includes(i.name)" (change)="toggle(i.name)">
+          <b>{{ i.name }}</b> <span class="soft">{{ i.addresses.join(', ') }}{{ i.up ? '' : ' (down or not on this server)' }}</span>
+        </label>
+      } @empty { <p class="soft">{{ q() ? 'No interface matches.' : 'No interfaces.' }}</p> }
+    </div>
   </div>
-</dialog>`,
+</details>`,
 })
 export class InterfacePicker {
   private api = inject(Api);
   private ui = inject(Ui);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
   value = input('');
   label = input.required<string>();
   inputId = input.required<string>();
   describedBy = input<string>();
   valueChange = output<string>();
-  private dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
-  rows = signal<DhcpInterface[]>([]);
-  picked = signal(new Set<string>());
+  private box = viewChild.required<ElementRef<HTMLDetailsElement>>('box');
+  private found = signal<DhcpInterface[]>([]);
+  q = signal('');
 
-  private names() { return String(this.value() ?? '').split(/[\s,;]+/).filter(Boolean); }
-
-  open() {
-    return this.ui.run(async () => {
-      const found = await this.api.invoke(dhcpInterfacesList);
-      const chosen = this.names(), missing = chosen.filter(n => !found.some(i => i.name === n)); // still listed, so it can be unticked
-      this.rows.set([...found, ...missing.map(name => ({ name, up: false, addresses: [] }))]);
-      this.picked.set(new Set(chosen));
-      this.dlg().nativeElement.showModal();
-    });
-  }
-  toggle(name: string) {
-    const next = new Set(this.picked());
-    if (!next.delete(name)) next.add(name);
-    this.picked.set(next);
-  }
-  apply() {
-    this.valueChange.emit(this.rows().map(i => i.name).filter(n => this.picked().has(n)).join(' '));
-    this.dlg().nativeElement.close();
+  names() { return interfaceNames(this.value()); }
+  shown() { return matchInterfaces(this.found(), this.names(), this.q()); }
+  toggle(name: string) { this.valueChange.emit(toggleName(this.names(), name).join(' ')); }
+  load() { return this.ui.run(async () => this.found.set(await this.api.invoke(dhcpInterfacesList))); }
+  outside(e: Event) { if (!this.host.nativeElement.contains(e.target as Node)) this.box().nativeElement.open = false; }
+  close(e: Event) {
+    if (!this.box().nativeElement.open) return;
+    e.preventDefault();
+    this.box().nativeElement.open = false;
+    this.box().nativeElement.querySelector('summary')!.focus();
   }
 }

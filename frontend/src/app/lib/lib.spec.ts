@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import nacl from 'tweetnacl';
-import { parseNetworks, setField, writeNetworks } from './dhcp-networks.ts';
+import { interfaceNames, matchInterfaces, parseNetworks, setField, toggleName, writeNetworks } from './dhcp-networks.ts';
 import { errorText, fieldErrors } from './error-text.ts';
 import { byMinute } from './activity.ts';
 import { countryName, flag } from './geo-util.ts';
@@ -125,4 +125,13 @@ test('DHCP networks: the form edits the JSON setting without losing keys', () =>
   assert.deepEqual(setField(list, 0, 'router', ''), [{ network: '10.1.0.0/24', wpad_url: 'http://x/' }]);
   assert.deepEqual(setField(list, 0, 'lease', 600)[0]['lease'], 600);
   assert.equal(writeNetworks([]), '');
+});
+
+test('DHCP interface multiselect: names, toggle and search', () => {
+  assert.deepEqual(interfaceNames(' bridge0, virbr1;eth0 '), ['bridge0', 'virbr1', 'eth0']);
+  assert.deepEqual(toggleName(toggleName(['bridge0'], 'virbr1'), 'bridge0'), ['virbr1']);
+  const found = [{ name: 'bridge0', up: true, addresses: ['192.168.1.2/24'] }, { name: 'virbr1', up: true, addresses: [] }];
+  assert.deepEqual(matchInterfaces(found, ['gone0'], '').map(i => i.name), ['bridge0', 'virbr1', 'gone0']);
+  assert.deepEqual(matchInterfaces(found, [], '192.168.1').map(i => i.name), ['bridge0']);
+  assert.deepEqual(matchInterfaces(found, [], 'VIR').map(i => i.name), ['virbr1']);
 });
