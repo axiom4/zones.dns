@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Changed**
+  - The *Devices* section of the menu is called *DHCP*.
 - **Added**
   - *DHCP settings*: the other networks are a form, one per network (interface, addresses, gateway, DNS and the other options), in place of the JSON of `DHCP_SUBNETS`.
   - *DHCP*: the settings are a tab of the page (`/dhcp/settings`) instead of a dialog, and the interfaces are chosen in a multiselect with a search box that lists the ones of the server with their addresses (`GET /api/dhcp/interfaces/`).
