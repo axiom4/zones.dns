@@ -17,7 +17,7 @@ export const routes: Routes = [
       { path: 'dhcp', pathMatch: 'full', redirectTo: 'dhcp/leases' },
       { path: 'dhcp/proxy', redirectTo: 'proxy/settings' }, // the proxy has a section of its own
       { path: 'dhcp/proxy-logs', redirectTo: 'logs/proxy' },
-      { path: 'dhcp/:tab', title: 'DHCP', canDeactivate: [(page: { canLeave(): boolean }) => page.canLeave()], loadComponent: () => import('./dhcp-page/dhcp-page').then(m => m.DhcpPage) },
+      { path: 'dhcp/:tab', title: 'DHCP', canDeactivate: [(page: { canLeave(): boolean }, _route: unknown, _state: unknown, next: { url: string }) => next.url.startsWith('/dhcp/') || page.canLeave()], loadComponent: () => import('./dhcp-page/dhcp-page').then(m => m.DhcpPage) },
       { path: 'proxy', pathMatch: 'full', redirectTo: 'proxy/settings' },
       { path: 'proxy/logs', redirectTo: 'logs/proxy' },
       { path: 'proxy/:tab', title: 'Proxy', loadComponent: () => import('./proxy-page/proxy-page').then(m => m.ProxyPage) },

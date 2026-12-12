@@ -133,8 +133,11 @@ export class DhcpPage {
   }
   dirty() { return changed(this.savedCfg, this.cfg()).length > 0; }
   discard() { this.cfg.set(structuredClone(this.savedCfg)); this.errs.set({}); }
-  /** The route guard: ask before leaving the page with changes not saved. */
-  canLeave() { return !this.dirty() || confirm('The DHCP settings you changed are not saved. Leave anyway?'); }
+  /** The route guard, only on leaving the page (its tabs keep the edits): ask, naming the settings changed and not saved. */
+  canLeave() {
+    const names = changed(this.savedCfg, this.cfg()).map(k => [...BASICS, ...SECTIONS.flatMap(s => s.fields)].find(f => f.key === k)?.label ?? (k === 'DHCP_SUBNETS' ? 'Other networks' : k));
+    return !names.length || confirm(`Not saved: ${names.join(', ')}. Leave anyway?`);
+  }
   hasErr(s: Section) { return s.fields.some(f => this.errs()[f.key]) || (s.id === 'relay' && !!this.errs()['DHCP_SUBNETS']); }
   sectionOpen(s: Section) { return !!s.open?.(this.cfg()) || this.hasErr(s); }
 
