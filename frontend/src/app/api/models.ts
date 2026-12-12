@@ -26,6 +26,7 @@ export type { Destinations } from './models/destinations';
 export type { Dhcp6Reservation } from './models/dhcp-6-reservation';
 export type { Dhcp6ReservationImportRequest } from './models/dhcp-6-reservation-import-request';
 export type { Dhcp6ReservationRequest } from './models/dhcp-6-reservation-request';
+export type { DhcpInterface } from './models/dhcp-interface';
 export type { DhcpLease } from './models/dhcp-lease';
 export type { DhcpLeaseKindEnum } from './models/dhcp-lease-kind-enum';
 export type { DhcpNeighbor } from './models/dhcp-neighbor';

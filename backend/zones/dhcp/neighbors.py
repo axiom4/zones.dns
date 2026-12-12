@@ -1,7 +1,9 @@
 """The IPv6 hosts this machine knows on the network (the kernel's neighbour table, `ip -6 neigh`): the ones that configured themselves (SLAAC) leave no DHCP lease."""
 import ipaddress
+import json
 import os
 import shutil
+import socket
 import subprocess
 
 from ..models import Dhcp6Lease
@@ -40,6 +42,21 @@ def kind(row, leased):
     if b[11:13] == b'\xff\xfe' and ':'.join(f'{x:02x}' for x in (b[8] ^ 2, b[9], b[10], b[13], b[14], b[15])) == row['mac']:
         return 'slaac'
     return 'other'
+
+
+def host_interfaces():
+    """[{'name', 'up', 'addresses'}] of this host without the loopback, to choose where DHCP answers. Where `ip` is missing or fails (not Linux): the names only."""
+    ip = ip_command()
+    try:
+        done = subprocess.run([ip, '-j', 'addr', 'show'], capture_output=True, text=True, timeout=3) if ip else None
+        links = json.loads(done.stdout) if done and not done.returncode else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        links = None
+    if links is None:
+        links = [{'ifname': name, 'flags': ['UP']} for _, name in socket.if_nameindex()]
+    return [{'name': x['ifname'], 'up': 'UP' in x.get('flags', []),
+             'addresses': [f"{a['local']}/{a['prefixlen']}" for a in x.get('addr_info', []) if a.get('scope') != 'link' and 'local' in a]}
+            for x in links if x.get('ifname') and 'LOOPBACK' not in x.get('flags', []) and x['ifname'] not in ('lo', 'lo0')]
 
 
 def neighbors(interface=''):

@@ -39,6 +39,8 @@ export type { BlockedSourcesSyncCreate$Params as BlockedSourcesSyncCreate$Params
 export { blockedSourcesSyncCreate as blockedSourcesSyncCreate } from './fn/blocked/blocked-sources-sync-create';
 export type { BlockedSuggestionsList$Params as BlockedSuggestionsList$Params } from './fn/blocked/blocked-suggestions-list';
 export { blockedSuggestionsList as blockedSuggestionsList } from './fn/blocked/blocked-suggestions-list';
+export type { DhcpInterfacesList$Params as DhcpInterfacesList$Params } from './fn/dhcp/dhcp-interfaces-list';
+export { dhcpInterfacesList as dhcpInterfacesList } from './fn/dhcp/dhcp-interfaces-list';
 export type { DhcpLeasesList$Params as DhcpLeasesList$Params } from './fn/dhcp/dhcp-leases-list';
 export { dhcpLeasesList as dhcpLeasesList } from './fn/dhcp/dhcp-leases-list';
 export type { DhcpLeasesDestroy$Params as DhcpLeasesDestroy$Params } from './fn/dhcp/dhcp-leases-destroy';

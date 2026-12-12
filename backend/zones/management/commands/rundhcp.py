@@ -41,7 +41,7 @@ class Command(BaseCommand):
         heartbeat.start('dhcp')  # from the start: a process waiting for DHCP to be turned on is running too
         s = dhcp_settings(settings)
         if not s.DHCP:
-            self.stdout.write('DHCP is off: waiting until it is turned on in the GUI (DHCP > DHCP settings; turn off the DHCP server of your router first).')
+            self.stdout.write('DHCP is off: waiting until it is turned on in the GUI (DHCP > Settings; turn off the DHCP server of your router first).')
             self.stdout.flush()
             while not s.DHCP:
                 time.sleep(2)

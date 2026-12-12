@@ -110,3 +110,17 @@ class StarvationTests(TestCase):
         for k in 'abcde':
             b.allow(k)
         self.assertLessEqual(len(b.t), 3)
+
+
+class InterfaceListTests(TestCase):
+    def test_interfaces_of_the_host_for_administrators(self):
+        out = ('[{"ifname": "lo", "flags": ["LOOPBACK", "UP"]}, {"ifname": "virbr1", "flags": ["UP"], "addr_info": '
+               '[{"local": "192.168.100.1", "prefixlen": 24, "scope": "global"}, {"local": "fe80::1", "prefixlen": 64, "scope": "link"}]}]')
+        api = APIClient()
+        self.assertIn(api.get('/api/dhcp/interfaces/').status_code, (401, 403))
+        api.force_authenticate(get_user_model().objects.create_superuser('a', password='x'))
+        with mock.patch('zones.dhcp.neighbors.ip_command', return_value='/sbin/ip'), \
+                mock.patch('zones.dhcp.neighbors.subprocess.run', return_value=mock.Mock(returncode=0, stdout=out)):
+            self.assertEqual(api.get('/api/dhcp/interfaces/').json(), [{'name': 'virbr1', 'up': True, 'addresses': ['192.168.100.1/24']}])
+        with mock.patch('zones.dhcp.neighbors.ip_command', return_value=None), mock.patch('zones.dhcp.neighbors.socket.if_nameindex', return_value=[(1, 'lo0'), (2, 'en0')]):
+            self.assertEqual(api.get('/api/dhcp/interfaces/').json(), [{'name': 'en0', 'up': True, 'addresses': []}])

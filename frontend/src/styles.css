@@ -577,10 +577,12 @@ pre.whois { margin: 0; padding: .7rem .9rem; background: var(--bg); border-radiu
 .settings .check input { flex: none; }  /* a long label wraps in its span; the box keeps its size */
 @media (max-width: 600px) { .settings .f.wide { grid-column: auto; } }
 
-.settings-dialog { width: min(980px, 96vw); }
-.settings-dialog .settings { margin: 0; gap: .9rem; }
-.settings-dialog .settings .group { box-shadow: none; border: 1px solid var(--line); }
-.settings-dialog .actions { align-items: center; }
+.settings-tab { max-width: 980px; }
+.if-pick { display: flex; align-items: center; gap: .6rem; } .if-pick output { font-family: var(--mono); }
+app-interface-picker .check { white-space: normal; overflow-wrap: anywhere; margin-bottom: .5rem; }
+.settings-tab .settings { margin: 0; gap: .9rem; }
+.settings-tab .settings .group { box-shadow: none; border: 1px solid var(--line); }
+.settings-tab .actions { align-items: center; }
 
 /* leases: a whole IPv6 address and the expiry date fit on one line each (the generic .rname cuts at 170px, .ttlv at 60px) */
 .records.leases .rname { width: 21rem; flex: none; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }

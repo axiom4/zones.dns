@@ -10,11 +10,12 @@ from rest_framework.views import APIView
 
 from .. import netcheck, oui
 from ..dhcp import v4 as dhcp, v6 as dhcp6, ra
-from ..dhcp.neighbors import neighbors
+from ..dhcp.neighbors import host_interfaces, neighbors
 from ..dhcp.v6 import duid_mac
 from .zone import GRANT, need_grant
 from ..models import DataVersion, Dhcp6Lease, DhcpLease, DhcpReservation, Setting
 from ..serializers import (
+    DhcpInterfaceSerializer,
     DhcpLeaseSerializer,
     DhcpNeighborSerializer,
     DhcpPingRequestSerializer,
@@ -34,6 +35,13 @@ def names_by_mac():
     for r in DhcpLease.objects.exclude(hostname='').exclude(mac='').order_by('updated').values('mac', 'hostname'):
         names[r['mac']] = r['hostname']
     return names
+
+
+class DhcpInterfacesView(APIView):
+    @extend_schema(responses=DhcpInterfaceSerializer(many=True))
+    def get(self, request):
+        """The network interfaces of this server, to choose where DHCP answers."""
+        return Response(DhcpInterfaceSerializer(host_interfaces(), many=True).data)
 
 
 class DhcpNeighborsView(APIView):

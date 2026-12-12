@@ -4,13 +4,39 @@
   <a routerLink="/dhcp/reservations" routerLinkActive="on" ariaCurrentWhenActive="page">IPv4 reservations</a>
   <a routerLink="/dhcp/reservations6" routerLinkActive="on" ariaCurrentWhenActive="page">IPv6 reservations</a>
   <a routerLink="/dhcp/neighbors" routerLinkActive="on" ariaCurrentWhenActive="page">IPv6 neighbours</a>
+  <a routerLink="/dhcp/settings" routerLinkActive="on" ariaCurrentWhenActive="page">Settings</a>
 </nav>
+@if (tab() !== 'settings') {
 <div class="dhcp-find">
   <label class="sr-only" for="dhcp-q">Find a device</label>
   <input id="dhcp-q" class="search" type="search" [ngModel]="q()" (ngModelChange)="q.set($event)" name="q"
          placeholder="Find a device: name, address, MAC or maker" autocomplete="off">
 </div>
-@if (tab() === 'reservations') {
+}
+@if (tab() === 'settings') {
+<section class="settings-tab" aria-labelledby="dhcp-cfg-t">
+  <header><h2 id="dhcp-cfg-t">DHCP settings</h2></header>
+  <form class="settings dhcp-settings" (ngSubmit)="saveSettings()">
+    <fieldset class="group">
+      <legend>Basics</legend>
+      <p class="help">Saved settings apply at once: <code>rundhcp</code> restarts by itself.</p>
+      <app-settings-fields prefix="dh" [fields]="basics" [model]="cfg()" [errs]="errs()" />
+    </fieldset>
+    @for (s of sections; track s.id) {
+      <details class="group" [open]="sectionOpen(s)">
+        <summary>{{ s.title }}@if (hasErr(s)) { <span class="bad"> (check the errors)</span> }</summary>
+        @if (s.intro) { <p class="help">{{ s.intro }}</p> }
+        @if (s.id === 'relay') { <app-dhcp-networks [model]="cfg()" [error]="errs()['DHCP_SUBNETS']" /> }
+        <app-settings-fields prefix="dh" [fields]="s.fields" [model]="cfg()" [errs]="errs()" />
+      </details>
+    }
+    <div class="actions">
+      <button class="ghost" type="button" (click)="discard()" [disabled]="!dirty()">Discard changes</button>
+      <button class="primary" type="submit" [disabled]="!dirty()">Save settings</button>
+    </div>
+  </form>
+</section>
+} @else if (tab() === 'reservations') {
   <app-dhcp-reservations [filter]="q()" />
 } @else if (tab() === 'neighbors') {
   <app-dhcp-neighbors [filter]="q()" />
@@ -28,7 +54,6 @@
   </div>
   <div class="actions">
     <label class="check"><input type="checkbox" name="all" [(ngModel)]="all" (ngModelChange)="load()"> Show ended leases</label>
-    <button class="ghost" type="button" (click)="openSettings()">DHCP settings</button>
     <button class="ghost" type="button" (click)="pingAll()" [disabled]="ping.busy() || !shown().length">{{ ping.busy() ? 'Pinging…' : 'Ping all' }}</button>
     <button class="ghost" type="button" (click)="load()">Refresh</button>
   </div>
@@ -55,34 +80,12 @@
       @if (!loaded()) { Loading leases… }
       @else if (q()) { No device matches “{{ q() }}”. }
       @else if (status()?.dhcp?.enabled && !status()?.dhcp?.running) { No leases: <code>manage.py rundhcp</code> is not running. Start it, then devices get their addresses from it. }
-      @else if (tab() === 'leases6') { No IPv6 leases. Turn on “Hand out IPv6 addresses” with an address pool in DHCP settings; devices that build their own address (SLAAC) show under IPv6 neighbours. }
+      @else if (tab() === 'leases6') { No IPv6 leases. Turn on “Hand out IPv6 addresses” with an address pool in the Settings tab; devices that build their own address (SLAAC) show under IPv6 neighbours. }
       @else if (status()?.dhcp?.running) { No leases yet: devices get one when they join the network or renew theirs. }
-      @else { No leases yet. Turn on “Hand out IPv4 addresses” in DHCP settings, then start <code>manage.py rundhcp</code>. }
+      @else { No leases yet. Turn on “Hand out IPv4 addresses” in the Settings tab, then start <code>manage.py rundhcp</code>. }
     </li>
   }
 </ul>
 }
 
-<dialog #cfgdlg class="confirm form-dialog settings-dialog" aria-labelledby="dhcp-cfg-t" (cancel)="closeSettings($event)">
-  <h3 id="dhcp-cfg-t">DHCP settings</h3>
-  <form class="settings dhcp-settings" (ngSubmit)="saveSettings()">
-    <fieldset class="group">
-      <legend>Basics</legend>
-      <p class="help">Saved settings apply at once: <code>rundhcp</code> restarts by itself.</p>
-      <app-settings-fields prefix="dh" [fields]="basics" [model]="cfg()" [errs]="errs()" />
-    </fieldset>
-    @for (s of sections; track s.id) {
-      <details class="group" [open]="sectionOpen(s)">
-        <summary>{{ s.title }}@if (hasErr(s)) { <span class="bad"> (check the errors)</span> }</summary>
-        @if (s.intro) { <p class="help">{{ s.intro }}</p> }
-        @if (s.id === 'relay') { <app-dhcp-networks [model]="cfg()" [error]="errs()['DHCP_SUBNETS']" /> }
-        <app-settings-fields prefix="dh" [fields]="s.fields" [model]="cfg()" [errs]="errs()" />
-      </details>
-    }
-    <div class="actions">
-      <button class="ghost" type="button" (click)="closeSettings()">{{ dirty() ? 'Cancel' : 'Close' }}</button>
-      <button class="primary" type="submit" [disabled]="!dirty()">Save settings</button>
-    </div>
-  </form>
-</dialog>
 <app-ping-live />

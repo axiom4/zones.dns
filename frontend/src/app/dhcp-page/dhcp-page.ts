@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Api } from '../api/api';
@@ -30,7 +30,7 @@ const BASICS: SettingField[] = [
   { key: 'DHCP_DNS', label: 'DNS servers for clients', ph: 'empty: this server', help: 'Several allowed, separated by spaces or commas. Empty: this server’s address.' },
   { key: 'DHCP_DOMAIN', label: 'Local domain', ph: 'e.g. lan', help: 'Devices get names like nas.lan.' },
   { key: 'DHCP_LEASE', kind: 'number', min: 60, label: 'Lease time (seconds)', ph: 'e.g. 3600', help: 'How long a device keeps its address before renewing. 3600 = 1 hour, 86400 = 1 day.' },
-  { key: 'DHCP_INTERFACE', label: 'Network interfaces', ph: 'e.g. eth0 or bridge0, virbr1', help: 'Several share the same network and addresses. Needed for IPv6, the neighbour list and “Reply straight to the device”.' },
+  { key: 'DHCP_INTERFACE', kind: 'interfaces', label: 'Network interfaces', help: 'Several share the same network and addresses. Needed for IPv6, the neighbour list and “Reply straight to the device”.' },
   { key: 'DHCP_NAMES', kind: 'check', label: 'Answer device names in DNS', wide: true, help: 'The name a device gives (nas.lan) resolves to its address. A zone record of the same type wins.' },
 ];
 const SECTIONS: Section[] = [
@@ -84,7 +84,6 @@ export class DhcpPage {
   private stepUp = inject(StepUp);
   ping = inject(Ping);
   live = viewChild(PingLive);
-  private dlg = viewChild<ElementRef<HTMLDialogElement>>('cfgdlg');
   readonly basics = BASICS;
   readonly sections = SECTIONS;
   leases = signal<DhcpLease[]>([]);
@@ -94,7 +93,7 @@ export class DhcpPage {
   private savedCfg: DhcpSettings = {};
   errs = signal<Record<string, string>>({});
   section = input('leases', { alias: 'tab' }); // the :tab of the route /dhcp/:tab
-  tab = computed(() => (['leases', 'leases6', 'reservations', 'reservations6', 'neighbors'].includes(this.section()) ? this.section() : 'leases'));
+  tab = computed(() => (['leases', 'leases6', 'reservations', 'reservations6', 'neighbors', 'settings'].includes(this.section()) ? this.section() : 'leases'));
   /** One filter for every tab: a device is found by name, address, MAC, DUID or maker wherever it shows. */
   q = signal('');
   shown = computed(() => {
@@ -104,7 +103,11 @@ export class DhcpPage {
   reserved = signal(new Set<string>()); // MACs and addresses that already have a reservation
   all = false;
 
-  constructor() { this.load(); }
+  constructor() {
+    this.load();
+    // entering the Settings tab reads them again, unless there are edits not saved yet
+    effect(() => { if (this.tab() === 'settings') untracked(() => { if (!this.dirty()) this.loadSettings(); }); });
+  }
 
   load() {
     return this.ui.run(async () => {
@@ -120,24 +123,18 @@ export class DhcpPage {
     });
   }
 
-  /** Opens the settings with what the server has now (not edits left from a dialog closed without saving). */
-  openSettings() {
+  loadSettings() {
     return this.ui.run(async () => {
       const cfg = await this.api.invoke(dhcpSettingsRetrieve);
       this.savedCfg = structuredClone(cfg);
       this.cfg.set(cfg);
       this.errs.set({});
-      this.dlg()?.nativeElement.showModal();
     });
   }
   dirty() { return changed(this.savedCfg, this.cfg()).length > 0; }
-  /** Close button and Esc: ask before throwing changes away. */
-  closeSettings(e?: Event) {
-    e?.preventDefault();
-    const dlg = this.dlg()!.nativeElement;
-    if (!this.dirty()) { dlg.close(); return; }
-    this.ui.ask('Discard your changes?', 'The DHCP settings you changed are not saved.', () => dlg.close(), 'Discard changes');
-  }
+  discard() { this.cfg.set(structuredClone(this.savedCfg)); this.errs.set({}); }
+  /** The route guard: ask before leaving the page with changes not saved. */
+  canLeave() { return !this.dirty() || confirm('The DHCP settings you changed are not saved. Leave anyway?'); }
   hasErr(s: Section) { return s.fields.some(f => this.errs()[f.key]) || (s.id === 'relay' && !!this.errs()['DHCP_SUBNETS']); }
   sectionOpen(s: Section) { return !!s.open?.(this.cfg()) || this.hasErr(s); }
 
@@ -167,7 +164,6 @@ export class DhcpPage {
       } catch (e) { this.errs.set(fieldErrors(e)); throw e; }
       this.savedCfg = structuredClone(cfg);
       this.cfg.set(cfg);
-      this.dlg()?.nativeElement.close();
       this.ui.toast('DHCP settings saved and applied');
     });
   }

@@ -421,6 +421,24 @@ paths:
                 items:
                   $ref: '#/components/schemas/Count'
           description: ''
+  /api/dhcp/interfaces/:
+    get:
+      operationId: dhcp_interfaces_list
+      description: The network interfaces of this server, to choose where DHCP answers.
+      tags:
+      - dhcp
+      security:
+      - tokenAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DhcpInterface'
+          description: ''
   /api/dhcp/leases/:
     get:
       operationId: dhcp_leases_list
@@ -3540,6 +3558,22 @@ components:
       required:
       - duid
       - ip
+    DhcpInterface:
+      type: object
+      properties:
+        name:
+          type: string
+        up:
+          type: boolean
+        addresses:
+          type: array
+          items:
+            type: string
+          description: Its addresses as address/length, link-local left out
+      required:
+      - addresses
+      - name
+      - up
     DhcpLease:
       type: object
       properties:
@@ -3807,7 +3841,7 @@ components:
           maxLength: 4000
         DHCP_INTERFACE:
           type: string
-          maxLength: 64
+          maxLength: 255
         DHCP_NTP:
           type: string
           maxLength: 255
@@ -4592,7 +4626,7 @@ components:
           maxLength: 4000
         DHCP_INTERFACE:
           type: string
-          maxLength: 64
+          maxLength: 255
         DHCP_NTP:
           type: string
           maxLength: 255

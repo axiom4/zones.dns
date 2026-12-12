@@ -4,7 +4,7 @@ import { Network, parseNetworks, setField, writeNetworks } from '../lib/dhcp-net
 import { SettingField, SettingsFields } from './settings-fields';
 
 const MAIN: SettingField[] = [
-  { key: 'interface', label: 'Interface', ph: 'e.g. virbr1', help: 'The interface of this server on that network. Empty: the network is reached through a relay.' },
+  { key: 'interface', kind: 'interfaces', label: 'Interface', help: 'The interface of this server on that network. Empty: the network is reached through a relay.' },
   { key: 'server', label: 'This server’s address there', ph: 'e.g. 192.168.100.1', help: 'Needed with an interface; inside the network.' },
   { key: 'network', label: 'Network', ph: 'e.g. 192.168.100.0/24', help: 'Address/length. Required.' },
   { key: 'range', label: 'Addresses to hand out', ph: 'e.g. 192.168.100.10-192.168.100.99', help: 'First-last, inside the network. Required.' },

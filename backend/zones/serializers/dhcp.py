@@ -24,6 +24,12 @@ class DhcpNeighborSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=['link-local', 'dhcpv6', 'slaac', 'other'], help_text='dhcpv6: a lease of this server; slaac: built by the client from its MAC; other: privacy or fixed address')
 
 
+class DhcpInterfaceSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    up = serializers.BooleanField()
+    addresses = serializers.ListField(child=serializers.CharField(), help_text='Its addresses as address/length, link-local left out')
+
+
 class DhcpSettingsSerializer(serializers.Serializer):
     DHCP = serializers.BooleanField(required=False)
     DHCP_SERVER = serializers.CharField(required=False, allow_blank=True, max_length=45)

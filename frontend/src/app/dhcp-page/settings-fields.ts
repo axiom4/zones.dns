@@ -1,16 +1,17 @@
 import { Component, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { InterfacePicker } from './interface-picker';
 
 /** One setting: label in plain words, the technical term in brackets, a one-line help. */
 export interface SettingField {
   key: string; label: string; term?: string; help: string;
-  kind?: 'check' | 'number' | 'textarea'; ph?: string; min?: number; max?: number; wide?: boolean;
+  kind?: 'check' | 'number' | 'textarea' | 'interfaces'; ph?: string; min?: number; max?: number; wide?: boolean;
 }
 
 /** The inputs of a settings section: a visible label, the help tied with aria-describedby, the server's error next to its field. */
 @Component({
   selector: 'app-settings-fields',
-  imports: [FormsModule],
+  imports: [FormsModule, InterfacePicker],
   template: `
 <div class="sf-grid">
   @for (f of fields(); track f.key) {
@@ -26,7 +27,9 @@ export interface SettingField {
     } @else {
       <div class="sf" [class.wide]="f.wide || f.kind === 'textarea'">
         <label class="lbl" [for]="id(f)">{{ f.label }}@if (f.term) {<span class="term">{{ ' (' + f.term + ')' }}</span>}</label>
-        @if (f.kind === 'textarea') {
+        @if (f.kind === 'interfaces') {
+          <app-interface-picker [inputId]="id(f)" [label]="f.label" [value]="model()[f.key] ?? ''" (valueChange)="model()[f.key] = $event" [describedBy]="desc(f)" />
+        } @else if (f.kind === 'textarea') {
           <textarea [id]="id(f)" rows="4" spellcheck="false" [placeholder]="f.ph ?? ''" [ngModel]="model()[f.key]" (ngModelChange)="model()[f.key] = $event"
                     [ngModelOptions]="{ standalone: true }" [attr.aria-describedby]="desc(f)" [attr.aria-invalid]="e ? true : null"></textarea>
         } @else {
