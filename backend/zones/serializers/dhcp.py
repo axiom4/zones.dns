@@ -34,7 +34,7 @@ class DhcpSettingsSerializer(serializers.Serializer):
     DHCP_DOMAIN = serializers.CharField(required=False, allow_blank=True, max_length=253)
     DHCP_LEASE = serializers.IntegerField(required=False, min_value=60)
     DHCP_RESERVATIONS = serializers.CharField(required=False, allow_blank=True, max_length=4000)
-    DHCP_INTERFACE = serializers.CharField(required=False, allow_blank=True, max_length=64)
+    DHCP_INTERFACE = serializers.CharField(required=False, allow_blank=True, max_length=255)
     DHCP_NTP = serializers.CharField(required=False, allow_blank=True, max_length=255)
     DHCP_SEARCH = serializers.CharField(required=False, allow_blank=True, max_length=500)
     DHCP_ROUTES = serializers.CharField(required=False, allow_blank=True, max_length=2000)

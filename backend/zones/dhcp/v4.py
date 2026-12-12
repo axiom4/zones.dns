@@ -1,7 +1,7 @@
 """A DHCPv4 server (RFC 2131/2132/3046/3396/3397/3442/4702/6842): address ranges, leases in the database, fixed addresses by MAC.
 
-Run it with `manage.py rundhcp` (settings DHCP_*). The network of this host is the first scope; DHCP_SUBNETS adds networks reached through relay agents
-(giaddr, option 82 echoed). Only one DHCP server may answer on a network: turn the router's off first.
+Run it with `manage.py rundhcp` (settings DHCP_*). The network of this host is the first scope, served on the interface(s) of DHCP_INTERFACE; DHCP_SUBNETS adds
+networks of other interfaces of this host ("interface" and "server") and networks reached through relay agents (giaddr, option 82 echoed). Only one DHCP server may answer on a network: turn the router's off first.
 """
 import hashlib
 import hmac
@@ -139,6 +139,11 @@ def leasequery_nets(s):
     return tuple(ipaddress.ip_network(x, strict=False) for x in re.split(r'[\s,;]+', str(getattr(s, 'DHCP_LEASEQUERY', '') or '').strip()) if x)
 
 
+def interfaces(text):
+    """The interface names of DHCP_INTERFACE (or of the "interface" of a DHCP_SUBNETS entry): spaces, commas or semicolons."""
+    return tuple(dict.fromkeys(x for x in re.split(r'[\s,;]+', str(text or '')) if x))
+
+
 def _names(text):
     return [x.strip('.').lower() for x in text.replace(',', ' ').split() if x.strip('.')]
 
@@ -165,6 +170,7 @@ class Config:
     failover_secs: int = 0
     wpad_url: str = ''
     leasequery: tuple = ()  # networks whose relay agents may ask a Leasequery; empty = none
+    interfaces: tuple = ()  # this host's interfaces on the network; empty = reached through a relay (or, for the first scope, every interface)
 
     @classmethod
     def from_settings(cls, s, extra=None):
@@ -172,7 +178,7 @@ class Config:
         extra = extra or {}
         g = lambda name, key: extra.get(key, getattr(s, name))
         try:
-            server = ipaddress.IPv4Address(s.DHCP_SERVER)
+            server = ipaddress.IPv4Address(g('DHCP_SERVER', 'server'))
             network = ipaddress.IPv4Network(extra['network']) if 'network' in extra else ipaddress.IPv4Network(f'{server}/{s.DHCP_NETMASK}', strict=False)
             first, _, last = str(g('DHCP_RANGE', 'range')).partition('-')
             first, last = ipaddress.IPv4Address(first.strip()), ipaddress.IPv4Address(last.strip())
@@ -197,6 +203,9 @@ class Config:
             leasequery = leasequery_nets(s)
         except (ValueError, TypeError) as e:
             raise ValueError(f'DHCP settings: {e} (DHCP_SERVER, DHCP_NETMASK, DHCP_RANGE=first-last, DHCP_ROUTER, DHCP_DNS, DHCP_NTP, DHCP_ROUTES=net=gateway, DHCP_RESERVATIONS=mac=ip, DHCP_LEASEQUERY ...)')
+        local = interfaces(extra.get('interface', '') if extra else getattr(s, 'DHCP_INTERFACE', ''))
+        if extra and local and ('server' not in extra or server not in network):
+            raise ValueError(f'DHCP settings: the network {network} with an "interface" needs "server": the address of this host inside it')
         if not (first <= last and first in network and last in network):
             raise ValueError(f'DHCP settings: the range {first}-{last} must be inside the network {network}')
         if any(ip not in network for ip in res.values()) or (router and router not in network) or any(gw not in network for _, gw in routes):
@@ -214,12 +223,13 @@ class Config:
         dnr = ddr.dnr_v4(ddr.parse(s.DNS_DDR)) if s.DHCP_DNR and s.DNS_DDR else b''
         search = _names(str(g('DHCP_SEARCH', 'search'))) or ([domain.strip('.').lower()] if domain.strip('.') else [])
         return cls(server, network, first, last, router, dns, domain, lease, res, dnr, ntp, search, routes, mtu, boot_server, boot_file, s.DHCP_PROBE, failover_secs, wpad_url,
-                   tuple(n for n in leasequery if n.version == 4))
+                   tuple(n for n in leasequery if n.version == 4), local)
 
 
 def scopes(s):
     """[the network of this host] + one Config per entry of DHCP_SUBNETS (a JSON list of objects: network, range, router, dns, domain, lease, ntp, search, routes, mtu,
-    boot_server, boot_file, reservations), the networks behind relay agents. They must not overlap."""
+    boot_server, boot_file, reservations, interface, server). With "interface" the network is on those interfaces of this host, without it behind a relay agent.
+    Networks must not overlap, an interface belongs to one network only; the same network on several interfaces is one entry that lists them (one pool)."""
     try:
         extra = json.loads(s.DHCP_SUBNETS or '[]')
         assert isinstance(extra, list) and all(isinstance(e, dict) and 'network' in e and 'range' in e for e in extra)
@@ -230,6 +240,10 @@ def scopes(s):
         for b in out[i + 1:]:
             if a.network.overlaps(b.network):
                 raise ValueError(f'DHCP settings: the networks {a.network} and {b.network} overlap')
+            if both := set(a.interfaces) & set(b.interfaces):
+                raise ValueError(f'DHCP settings: {", ".join(sorted(both))} is in two networks ({a.network} and {b.network})')
+    if not out[0].interfaces and any(c.interfaces for c in out[1:]):
+        raise ValueError('DHCP settings: with an "interface" in DHCP_SUBNETS, set DHCP_INTERFACE too (the interfaces of the first network)')
     return out
 
 
@@ -345,9 +359,9 @@ def arp_probe(ip, interface=None, src_ip=ZERO, timeout=0.25):
     return False
 
 
-def ping(ip):
-    """Does something answer at this address? Tries an ARP probe on DHCP_INTERFACE first (if available), then one ICMP echo (RFC 2131 3.1.2)."""
-    if arp_probe(ip):
+def ping(ip, ifaces=(), server=None):
+    """Does something answer at this address? Tries an ARP probe on the network's interfaces first (if any), then one ICMP echo (RFC 2131 3.1.2)."""
+    if any(arp_probe(ip, i, server) for i in ifaces):
         return True
     wait = '500' if sys.platform == 'darwin' else '1'  # -W is milliseconds on macOS, seconds on Linux
     try:  # the timeout cuts the Linux minimum of 1 s: the single-threaded loop waits here, so a probe is at most 0.25 s (ARP) + 0.5 s
@@ -428,19 +442,19 @@ class Server:
         self.names = {r.mac: r.hostname for r in rows if r.hostname}
         self._seen = ver
 
-    def _scope(self, req):
-        """The Config for this client: the local network, or the one a relay agent (giaddr) is in; None = not ours."""
+    def _scope(self, req, iface):
+        """The Config for this client: the network of the interface it came in on, or the one a relay agent (giaddr) is in; None = not ours."""
         if req['giaddr'] == ZERO:
-            return self.cfg
+            return next((c for c in self.cfgs if iface in c.interfaces), self.cfg)
         return next((c for c in self.cfgs if req['giaddr'] in c.network), None)
 
-    def handle(self, data):
-        """A Reply(data, ip, port, hw) for a client packet, or None when nothing is to be sent."""
+    def handle(self, data, iface=''):
+        """A Reply(data, ip, port, hw) for a client packet received on iface, or None when nothing is to be sent."""
         req = parse(data)
         if not req or not req['opts'].get(53):
             return None
         self._refresh()
-        cfg = self._scope(req)
+        cfg = self._scope(req, iface)
         if cfg is None:
             return None
         kind, mac, key, opts = req['opts'][53][0], req['mac'], req['client'], req['opts']
@@ -462,7 +476,7 @@ class Server:
                 ip, fresh = self._pick(cfg, mac, key, want, now)
                 if ip is None:
                     return None  # pool exhausted
-                if fresh and self.probe and self.probe(str(ip)):  # in use by something that is not in our table: keep it out of the pool and try the next
+                if fresh and self.probe and self.probe(str(ip), *((cfg.interfaces, cfg.server) if self.probe is ping else ())):  # in use by something that is not in our table: keep it out of the pool and try the next
                     self._hold(f'conflict-{ip}', ip, BLOCK_HOLD, now)
                     continue
                 break

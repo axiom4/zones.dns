@@ -761,6 +761,46 @@ class DhcpTests(TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 scopes(NS(**base, DHCP_SUBNETS=json.dumps(bad)))
 
+    def test_networks_of_several_interfaces(self):
+        import ipaddress
+        import json
+        from types import SimpleNamespace as NS
+
+        from .dhcp.v4 import Server, scopes
+        base = dict(DHCP_SERVER='192.168.1.2', DHCP_NETMASK='255.255.255.0', DHCP_RANGE='192.168.1.100-192.168.1.110', DHCP_ROUTER='', DHCP_DNS='', DHCP_DOMAIN='lan', DHCP_LEASE=3600,
+                    DHCP_RESERVATIONS='', DHCP_DNR=False, DNS_DDR='', DHCP_NTP='', DHCP_ROUTES='', DHCP_SEARCH='', DHCP_MTU=0, DHCP_BOOT_SERVER='', DHCP_BOOT_FILE='', DHCP_PROBE=False,
+                    DHCP_INTERFACE='eth0, eth1')
+        vm = {'interface': 'virbr1', 'server': '192.168.100.1', 'network': '192.168.100.0/24', 'range': '192.168.100.10-192.168.100.20'}
+        self.server = Server(scopes(NS(**base, DHCP_SUBNETS=json.dumps([vm]))))
+        for mac, iface, ip, server in (('aa:aa:aa:aa:aa:b0', 'eth0', '192.168.1.100', [192, 168, 1, 2]), ('aa:aa:aa:aa:aa:b1', 'eth1', '192.168.1.101', [192, 168, 1, 2]),
+                                       ('aa:aa:aa:aa:aa:b2', 'virbr1', '192.168.100.10', [192, 168, 100, 1])):
+            out = self.server.handle(self.packet(mac, 1), iface)
+            self.assertEqual((str(ipaddress.IPv4Address(out.data[16:20])), out.data[240:].partition(b'\x36\x04')[2][:4]), (ip, bytes(server)), iface)
+        for bad, more in (([{**vm, 'interface': 'eth1'}], {}), ([{k: v for k, v in vm.items() if k != 'server'}], {}), ([vm], {'DHCP_INTERFACE': ''})):
+            with self.assertRaises(ValueError, msg=bad):
+                scopes(NS(**{**base, **more}, DHCP_SUBNETS=json.dumps(bad)))
+
+    def test_rundhcp_sockets_follow_their_interfaces(self):
+        from unittest import mock
+
+        from .management.commands.rundhcp import Command
+        cmd, index = Command(), {'virbr1': 5}
+        cmd.socks, cmd.missing = {}, set()
+
+        def lookup(name):
+            if name not in index:
+                raise OSError
+            return index[name]
+
+        with mock.patch('zones.management.commands.rundhcp.socket.if_nametoindex', lookup), mock.patch.object(Command, 'open_socket', lambda s, n, i: (mock.Mock(), i, None)):
+            cmd.sync_sockets(['virbr1', 'virbr2'])
+            first = cmd.socks['virbr1'][0]
+            self.assertEqual((list(cmd.socks), cmd.missing), (['virbr1'], {'virbr2'}))
+            index.update(virbr1=9, virbr2=10)  # the bridge was created again, the other one appeared
+            cmd.sync_sockets(['virbr1', 'virbr2'])
+            first.close.assert_called_once()
+            self.assertEqual(({n: v[1] for n, v in cmd.socks.items()}, cmd.missing), ({'virbr1': 9, 'virbr2': 10}, set()))
+
     def test_direct_reply_to_the_hardware_address_only_without_broadcast_flag(self):
         r = self.server.handle(self.packet('aa:aa:aa:aa:aa:91', 1))
         self.assertEqual((r.ip, r.port, r.hw), ('255.255.255.255', 68, bytes.fromhex('aaaaaaaaaa91')))

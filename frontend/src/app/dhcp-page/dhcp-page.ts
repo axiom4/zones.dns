@@ -29,7 +29,7 @@ const BASICS: SettingField[] = [
   { key: 'DHCP_DNS', label: 'DNS servers for clients', ph: 'empty: this server', help: 'Several allowed, separated by spaces or commas. Empty: this server’s address.' },
   { key: 'DHCP_DOMAIN', label: 'Local domain', ph: 'e.g. lan', help: 'Devices get names like nas.lan.' },
   { key: 'DHCP_LEASE', kind: 'number', min: 60, label: 'Lease time (seconds)', ph: 'e.g. 3600', help: 'How long a device keeps its address before renewing. 3600 = 1 hour, 86400 = 1 day.' },
-  { key: 'DHCP_INTERFACE', label: 'Network interface', ph: 'e.g. eth0', help: 'Needed for IPv6, the neighbour list and “Reply straight to the device”.' },
+  { key: 'DHCP_INTERFACE', label: 'Network interfaces', ph: 'e.g. eth0 or bridge0, virbr1', help: 'Several share the same network and addresses. Needed for IPv6, the neighbour list and “Reply straight to the device”.' },
   { key: 'DHCP_NAMES', kind: 'check', label: 'Answer device names in DNS', wide: true, help: 'The name a device gives (nas.lan) resolves to its address. A zone record of the same type wins.' },
 ];
 const SECTIONS: Section[] = [
@@ -62,9 +62,9 @@ const SECTIONS: Section[] = [
     { key: 'DHCP_BOOT_SERVER', label: 'Boot server', term: 'TFTP', help: 'Address or name of the TFTP server. Empty: none.' },
     { key: 'DHCP_BOOT_FILE', label: 'Boot file', help: 'File the computer loads from the boot server. Empty: none.' },
   ] },
-  { id: 'relay', title: 'Other networks through a relay', fields: [
-    { key: 'DHCP_SUBNETS', kind: 'textarea', label: 'Relayed networks', term: 'JSON', ph: '[{"network": "10.1.0.0/24", "range": "10.1.0.10-10.1.0.99"}]',
-      help: 'A JSON list; each item needs network and range, and may set router, dns, domain, lease, ntp, search, routes, mtu, boot_server, boot_file.' },
+  { id: 'relay', title: 'Other networks', fields: [
+    { key: 'DHCP_SUBNETS', kind: 'textarea', label: 'Other interfaces or relayed networks', term: 'JSON', ph: '[{"network": "10.1.0.0/24", "range": "10.1.0.10-10.1.0.99"}]',
+      help: 'A JSON list; each item needs network and range, and may set router, dns, domain, lease, ntp, search, routes, mtu, boot_server, boot_file, reservations. For an interface of this server add interface and server (its address there); without them the network is reached through a relay.' },
     { key: 'DHCP_LEASEQUERY', label: 'Who may ask who holds an address', term: 'Leasequery', wide: true, ph: 'empty: nobody', help: 'Addresses or networks, e.g. a relay agent. Separated by spaces or commas.' },
   ] },
   { id: 'rel', title: 'Reliability', fields: [

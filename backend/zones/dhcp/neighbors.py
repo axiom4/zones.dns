@@ -47,13 +47,16 @@ def neighbors(interface=''):
     ip = ip_command()
     if not ip:
         raise RuntimeError('The ip command is not installed (this needs Linux, package iproute2).')
+    names = interface.replace(',', ' ').replace(';', ' ').split()  # DHCP_INTERFACE may list several
     try:
-        done = subprocess.run([ip, '-6', 'neigh', 'show'] + (['dev', interface] if interface else []), capture_output=True, text=True, timeout=3)
+        done = subprocess.run([ip, '-6', 'neigh', 'show'] + (['dev', names[0]] if len(names) == 1 else []), capture_output=True, text=True, timeout=3)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise RuntimeError(f'ip -6 neigh failed: {e}')
     if done.returncode:
         raise RuntimeError(f'ip -6 neigh failed: {done.stderr.strip() or done.returncode}')
     rows = parse(done.stdout)
+    if len(names) > 1:
+        rows = [r for r in rows if r['interface'] in names]
     leased = set(Dhcp6Lease.objects.filter(kind__in=('na', 'ta')).values_list('value', flat=True))
     for r in rows:
         r['kind'] = kind(r, leased)

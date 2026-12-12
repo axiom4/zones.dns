@@ -93,7 +93,7 @@ def sync_pd_route(prefix, peer_ip=None, interface=None, add=True, enabled=None):
     cmd = [ip_command() or 'ip', '-6', 'route', 'replace' if add else 'del', str(prefix)]
     if add and peer_ip:
         cmd += ['via', str(peer_ip).split('%')[0]]
-    iface = interface or dhcp.dhcp_settings().DHCP_INTERFACE
+    iface = interface or str(peer_ip or '').partition('%')[2] or next(iter(dhcp.interfaces(dhcp.dhcp_settings().DHCP_INTERFACE)), '')
     if add and iface:
         cmd += ['dev', iface]
     try:
@@ -206,7 +206,7 @@ class Config6:
         dnr = ddr.dnr_v6(ddr.parse(s.DNS_DDR)) if s.DHCP_DNR and s.DNS_DDR else []
         return cls(
             dns, search, dnr, s.DHCP6_LEASE, prefix, first, last, pd, s.DHCP6_PD_LEN, s.DHCP6_RAPID,
-            f'dhcp6.{s.DHCP_SERVER}', 86400, bool(getattr(s, 'DHCP6_PD_ROUTES', False)), pref, getattr(s, 'DHCP_INTERFACE', ''), leasequery,
+            f'dhcp6.{s.DHCP_SERVER}', 86400, bool(getattr(s, 'DHCP6_PD_ROUTES', False)), pref, (lambda i: i[0] if len(i) == 1 else '')(dhcp.interfaces(getattr(s, 'DHCP_INTERFACE', ''))), leasequery,
         )
 
     @property

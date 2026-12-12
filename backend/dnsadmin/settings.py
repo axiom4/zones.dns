@@ -306,7 +306,7 @@ DHCP_DNS = ''  # empty = DHCP_SERVER
 DHCP_DOMAIN = ''
 DHCP_LEASE = 86400
 DHCP_RESERVATIONS = ''  # aa:bb:cc:dd:ee:ff=192.168.1.10 ... (space separated)
-DHCP_INTERFACE = ''  # Linux: answer on this interface only
+DHCP_INTERFACE = ''  # Linux: answer on these interfaces only (one network, one pool)
 DHCP_NTP = ''  # NTP servers (option 42), space separated
 DHCP_SEARCH = ''  # search domains (option 119, RFC 3397); empty = DHCP_DOMAIN
 DHCP_ROUTES = ''  # static routes (option 121, RFC 3442): 10.0.0.0/8=192.168.1.5 ... (net=gateway, space separated)

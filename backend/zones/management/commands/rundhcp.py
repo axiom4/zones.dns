@@ -12,7 +12,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, close_old_connections, connections
 
 from zones.dhcp import ra
-from zones.dhcp.v4 import DHCP_SETTING_SPEC, Server, dhcp_settings, l2_frame, scopes
+from zones.dhcp.v4 import DHCP_SETTING_SPEC, Server, dhcp_settings, interfaces, l2_frame, scopes
 from zones.models import DataVersion
 from zones.dhcp.v6 import Config6, Server6
 from zones.logfmt import stamp_output
@@ -58,35 +58,36 @@ class Command(BaseCommand):
             raise CommandError(e)
         if (s.DHCP6 or s.DHCP_RA or s.DHCP_UNICAST) and not s.DHCP_INTERFACE:
             raise CommandError('DHCP6, DHCP_RA and DHCP_UNICAST need DHCP_INTERFACE (the interface they work on).')
-        self.iface = s.DHCP_INTERFACE
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        if self.iface:
-            if hasattr(socket, 'SO_BINDTODEVICE'):
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, self.iface.encode())
-            else:
-                self.stderr.write('DHCP_INTERFACE: binding DHCPv4 to an interface needs Linux, listening on all of them.')
+        ifaces = interfaces(s.DHCP_INTERFACE)  # DHCPv6 and RA work on these, the ones of the first network
+        wanted = list(dict.fromkeys(i for c in cfgs for i in c.interfaces))
+        if wanted and not hasattr(socket, 'SO_BINDTODEVICE'):
+            self.stderr.write('DHCP_INTERFACE: binding DHCPv4 to an interface needs Linux, listening on all of them.')
+            wanted = []
+        self.unicast, self.socks, self.missing = s.DHCP_UNICAST, {}, set()  # socks: interface ('' = all) -> (socket, interface index, L2 sender)
         try:
-            sock.bind((address, port))
+            self.sync_sockets(wanted or [''])
         except OSError as e:
             raise CommandError(f'Cannot bind UDP port {port} ({e}): run as root or give the program CAP_NET_BIND_SERVICE, and stop any other DHCP server on this host.')
-        l2 = self.l2_sender() if s.DHCP_UNICAST else None
         if cfg6:
-            threading.Thread(target=self.loop6, args=(Server6(cfg6),), daemon=True, name='dhcp6').start()
+            threading.Thread(target=self.loop6, args=(Server6(cfg6), ifaces), daemon=True, name='dhcp6').start()
         if racfg:
-            threading.Thread(target=self.loop_ra, args=(racfg,), daemon=True, name='ra').start()
+            for iface in ifaces:
+                threading.Thread(target=self.loop_ra, args=(racfg, iface), daemon=True, name=f'ra-{iface}').start()
         server = Server(cfgs)
         self.stdout.write(f'DHCP on {", ".join(str(c.network) for c in cfgs)}: {cfg.first}-{cfg.last}, server {cfg.server}, lease {cfg.lease}s, {len(cfg.reservations)} reservation(s)'
-                          + (', DNR announced' if cfg.dnr else '') + (', ping probe' if server.probe else '') + (', unicast to the client' if l2 else '')
+                          + (', DNR announced' if cfg.dnr else '') + (', ping probe' if server.probe else '') + (', unicast to the client' if self.unicast else '')
                           + (f', DHCPv6 ({"stateful" if cfg6.stateful else "stateless"})' if cfg6 else '') + (', Router Advertisements' if racfg else ''))
-        sock.settimeout(2)
+        for c in cfgs:
+            if c.interfaces:
+                self.stdout.write(f'DHCP on {", ".join(c.interfaces)}: {c.network}, {c.first}-{c.last}, server {c.server}')
         cleaned = time.monotonic()
         while True:
             try:
-                data, peer = sock.recvfrom(1500)
-            except socket.timeout:
-                data = None
+                self.sync_sockets(wanted or [''])  # libvirt removes and creates its bridges: a socket bound to the old one is deaf
+            except OSError as e:
+                self.stderr.write(f'DHCP: cannot open a socket: {e}')
+            by_sock = {v[0]: (name, v[2]) for name, v in self.socks.items()}
+            ready = select.select(list(by_sock), [], [], 2)[0]
             close_old_connections()
             try:
                 self.reload_if_changed()
@@ -100,15 +101,51 @@ class Command(BaseCommand):
                         Server6.cleanup()
                 except Exception as e:
                     self.stderr.write(f'DHCP: lease clean-up failed: {e!r}')
-            if data is None:
-                continue
+            for sock in ready:
+                iface, l2 = by_sock[sock]
+                peer = ('?',)
+                try:
+                    data, peer = sock.recvfrom(1500)
+                    out = server.handle(data, iface)
+                except Exception as e:  # one bad packet or a database hiccup must not stop the server
+                    self.stderr.write(f'DHCP: {e!r} (from {peer[0]})')
+                    continue
+                if out:
+                    self.send(sock, l2, ipaddress.IPv4Address(out.data[240:].partition(b'\x36\x04')[2][:4] or cfg.server.packed), out)
+
+    def sync_sockets(self, names):
+        """One socket per interface, opened again when the interface is recreated; a missing one is waited for, the others keep working."""
+        for name in names:
             try:
-                out = server.handle(data)
-            except Exception as e:  # one bad packet or a database hiccup must not stop the server
-                self.stderr.write(f'DHCP: {e!r} (from {peer[0]})')
+                index = socket.if_nametoindex(name) if name else 0
+            except OSError:
+                index = None
+            have = self.socks.get(name)
+            if have and have[1] == index:
                 continue
-            if out:
-                self.send(sock, l2, cfg.server, out)
+            if have:
+                del self.socks[name]
+                have[0].close()
+            if index is None:
+                if name not in self.missing:
+                    self.missing.add(name)
+                    self.stderr.write(f'DHCP: no interface {name}, waiting for it')
+                continue
+            self.socks[name] = self.open_socket(name, index)
+            self.missing.discard(name)
+
+    def open_socket(self, name, index):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            if name:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, name.encode())
+            sock.bind((self.opt['address'], self.opt['port']))
+            return sock, index, self.l2_sender(name) if self.unicast and name else None
+        except BaseException:
+            sock.close()
+            raise
 
     @staticmethod
     def snapshot(s):
@@ -155,22 +192,21 @@ class Command(BaseCommand):
         except OSError as e:
             self.stderr.write(f'DHCP: cannot send to {ip}: {e}')
 
-    def l2_sender(self):
+    def l2_sender(self, iface):
         if not hasattr(socket, 'AF_PACKET'):
             raise CommandError('DHCP_UNICAST needs Linux.')
-        iface = self.iface
         raw = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
         raw.bind((iface, 0x0800))
         return type('L2', (), {'mac': mac_of(iface), 'send': staticmethod(raw.send)})()
 
-    def loop6(self, v6):
+    def loop6(self, v6, ifaces):
         try:
-            iface = self.iface
             sock = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             if not self.opt['address6']:  # a test on the loopback binds one address and joins no group
-                index = socket.if_nametoindex(iface)
-                sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_JOIN_GROUP, socket.inet_pton(socket.AF_INET6, 'ff02::1:2') + struct.pack('@I', index))
+                for iface in ifaces:
+                    index = socket.if_nametoindex(iface)
+                    sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_JOIN_GROUP, socket.inet_pton(socket.AF_INET6, 'ff02::1:2') + struct.pack('@I', index))
             sock.bind((self.opt['address6'] or '::', self.opt['port6']))
         except OSError as e:
             self.stderr.write(f'DHCPv6 not started: {e}')
@@ -186,9 +222,8 @@ class Command(BaseCommand):
                 self.stderr.write(f'DHCPv6: {e!r}')
                 time.sleep(0.1)
 
-    def loop_ra(self, cfg):
+    def loop_ra(self, cfg, iface):
         try:
-            iface = self.iface
             sock = socket.socket(socket.AF_INET6, socket.SOCK_RAW, socket.IPPROTO_ICMPV6)
             index = socket.if_nametoindex(iface)
             for opt in (socket.IPV6_MULTICAST_HOPS, socket.IPV6_UNICAST_HOPS):
