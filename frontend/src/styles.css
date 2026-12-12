@@ -577,13 +577,14 @@ pre.whois { margin: 0; padding: .7rem .9rem; background: var(--bg); border-radiu
 .settings .check input { flex: none; }  /* a long label wraps in its span; the box keeps its size */
 @media (max-width: 600px) { .settings .f.wide { grid-column: auto; } }
 
-.settings-tab { max-width: 980px; }
+/* the DHCP page takes the whole screen: the shell's 1600px cap does not apply */
+main:has(app-dhcp-page) { max-width: none; }
 .ms { position: relative; }
 .ms > summary { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; cursor: pointer; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .ms > summary::after { content: '▾'; margin-left: auto; color: var(--muted); }
 .ms-chip { font-family: var(--mono); font-size: 13px; padding: 0 .45rem; border-radius: 6px; background: var(--brand-soft); }
 .ms-panel { position: absolute; z-index: 5; inset: calc(100% + 4px) 0 auto 0; display: grid; gap: .5rem; padding: .6rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
-.ms-list { max-height: 20rem; overflow-y: auto; display: grid; align-content: start; }
+.ms-list { max-height: min(20rem, 45dvh); overflow-y: auto; display: grid; align-content: start; }
 .ms-list .check { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .6rem; padding: .4rem .3rem; border-radius: 6px; white-space: normal; cursor: pointer; }
 .ms-list .check:hover { background: var(--hover); }
 .ms-list .check input { margin: .2rem 0 0; }
@@ -591,7 +592,16 @@ pre.whois { margin: 0; padding: .7rem .9rem; background: var(--bg); border-radiu
 .ms-if small { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
 .settings-tab .settings { margin: 0; gap: .9rem; }
 .settings-tab .settings .group { box-shadow: none; border: 1px solid var(--line); }
-.settings-tab .actions { align-items: center; }
+.settings-tab .actions { display: flex; gap: .5rem; align-items: center; justify-content: flex-end; flex-wrap: wrap; position: sticky; bottom: 0; z-index: 4; padding: .75rem 0 max(.75rem, env(safe-area-inset-bottom)); background: var(--bg); }
+/* phone: above the bottom bar of the shell, buttons across the screen */
+@media (max-width: 700px) and (min-height: 501px), (max-width: 700px) and (pointer: fine) {
+  .settings-tab .actions { bottom: calc(3.9rem + env(safe-area-inset-bottom)); padding-bottom: .75rem; }
+  .settings-tab .actions > button { flex: 1 1 0; }
+}
+/* networks side by side when the screen is wide enough for two */
+app-dhcp-networks { display: flex; flex-wrap: wrap; gap: .9rem; align-items: flex-start; }
+app-dhcp-networks > fieldset { flex: 1 1 min(100%, 34rem); }
+app-dhcp-networks > :not(fieldset) { flex: 1 1 100%; }
 
 /* leases: a whole IPv6 address and the expiry date fit on one line each (the generic .rname cuts at 170px, .ttlv at 60px) */
 .records.leases .rname { width: 21rem; flex: none; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }

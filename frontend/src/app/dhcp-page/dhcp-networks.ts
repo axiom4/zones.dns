@@ -39,7 +39,7 @@ const MORE: SettingField[] = [
       <button class="ghost" type="button" (click)="remove(i)" [attr.aria-label]="'Remove network ' + (i + 1)">Remove</button>
     </fieldset>
   }
-  <button class="ghost" type="button" (click)="add()">Add a network</button>
+  <div><button class="ghost" type="button" (click)="add()">Add a network</button></div>
 } @else {
   <p class="bad">The saved list is not valid: correct it here.</p>
   <textarea rows="6" spellcheck="false" aria-label="Other networks (JSON)" [ngModel]="model()['DHCP_SUBNETS']" (ngModelChange)="model()['DHCP_SUBNETS'] = $event"

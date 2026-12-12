@@ -2,7 +2,7 @@
 
 /* settings fields (DHCP settings dialog, proxy settings): label above, help under, error under the help */
 app-settings-fields { display: block; }
-.sf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem 1.25rem; align-items: start; }
+.sf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 1rem 1.25rem; align-items: start; }
 .sf { display: grid; gap: .3rem; min-width: 0; }
 .sf.wide { grid-column: 1 / -1; }
 .sf .lbl { font-weight: 700; }

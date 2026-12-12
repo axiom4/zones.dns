@@ -4,6 +4,7 @@
 - **Added**
   - *DHCP settings*: the other networks are a form, one per network (interface, addresses, gateway, DNS and the other options), in place of the JSON of `DHCP_SUBNETS`.
   - *DHCP*: the settings are a tab of the page (`/dhcp/settings`) instead of a dialog, and the interfaces are chosen in a multiselect with a search box that lists the ones of the server with their addresses (`GET /api/dhcp/interfaces/`).
+  - *DHCP*: the page takes the whole width of the screen and adapts to it: more fields a row on large screens, the networks side by side, one column and a Save bar within reach on phones.
   - *DHCP*: several interfaces. `DHCP_INTERFACE` takes a list (the same network and pool on all of them); a `DHCP_SUBNETS` entry with `interface` and `server` is another network on another interface of this server. An interface that disappears and comes back (a libvirt bridge) is picked up again. IPv6 (DHCPv6, Router Advertisements) stays on the interfaces of `DHCP_INTERFACE`.
 - **Changed** (docs)
   - `INSTALL.md`: a *Fedora* section (tested on Fedora 45 Server, SELinux enforcing): packages (`python3.13`, PostgreSQL 18, Valkey, `nginx-mod-stream`), `pg_hba` with `scram-sha-256`, certificates in `/etc/pki/tls`, nginx in `conf.d` with the `stream` include, the SELinux booleans and port, `systemd-resolved` freeing port 53, firewalld, a static address with NetworkManager, and the frontend build as user `dns` with nvm and the Node LTS.
