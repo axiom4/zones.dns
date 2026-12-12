@@ -583,8 +583,12 @@ pre.whois { margin: 0; padding: .7rem .9rem; background: var(--bg); border-radiu
 .ms > summary::after { content: '▾'; margin-left: auto; color: var(--muted); }
 .ms-chip { font-family: var(--mono); font-size: 13px; padding: 0 .45rem; border-radius: 6px; background: var(--brand-soft); }
 .ms-panel { position: absolute; z-index: 5; inset: calc(100% + 4px) 0 auto 0; display: grid; gap: .5rem; padding: .6rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
-.ms-list { max-height: 15rem; overflow-y: auto; display: grid; gap: .4rem; }
-.ms-list .check { white-space: normal; overflow-wrap: anywhere; }
+.ms-list { max-height: 20rem; overflow-y: auto; display: grid; align-content: start; }
+.ms-list .check { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .6rem; padding: .4rem .3rem; border-radius: 6px; white-space: normal; cursor: pointer; }
+.ms-list .check:hover { background: var(--hover); }
+.ms-list .check input { margin: .2rem 0 0; }
+.ms-if { display: grid; gap: .1rem; color: var(--ink, inherit); }
+.ms-if small { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
 .settings-tab .settings { margin: 0; gap: .9rem; }
 .settings-tab .settings .group { box-shadow: none; border: 1px solid var(--line); }
 .settings-tab .actions { align-items: center; }

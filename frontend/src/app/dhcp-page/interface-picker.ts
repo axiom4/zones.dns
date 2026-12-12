@@ -21,7 +21,10 @@ import { Ui } from '../services/ui';
       @for (i of shown(); track i.name) {
         <label class="check">
           <input type="checkbox" [checked]="names().includes(i.name)" (change)="toggle(i.name)">
-          <b>{{ i.name }}</b> <span class="soft">{{ i.addresses.join(', ') }}{{ i.up ? '' : ' (down or not on this server)' }}</span>
+          <span class="ms-if">
+            <b>{{ i.name }}@if (!i.up) {<span class="soft">{{ ' (down or not on this server)' }}</span>}</b>
+            @for (a of i.addresses; track a) { <small>{{ a }}</small> }
+          </span>
         </label>
       } @empty { <p class="soft">{{ q() ? 'No interface matches.' : 'No interfaces.' }}</p> }
     </div>
