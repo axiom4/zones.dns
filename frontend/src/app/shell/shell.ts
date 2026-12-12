@@ -17,9 +17,9 @@ import { ICONS, IconName } from './icons';
 /** The sections; primary ones are on the phone's bottom bar, the others behind More. */
 const SECTIONS: { path: string; label: string; icon: IconName; primary: boolean }[] = [
   { path: '/zones', label: 'Zones', icon: 'zones', primary: true },
-  { path: '/dhcp', label: 'DHCP', icon: 'devices', primary: true },
   { path: '/blacklist', label: 'Blocklist', icon: 'blocklist', primary: true },
   { path: '/logs', label: 'Logs', icon: 'logs', primary: true },
+  { path: '/dhcp', label: 'Dhcp', icon: 'devices', primary: true },
   { path: '/proxy', label: 'Proxy', icon: 'proxy', primary: false },
   { path: '/stats', label: 'Statistics', icon: 'stats', primary: false },
   { path: '/pulse', label: 'Network pulse', icon: 'radar', primary: false },

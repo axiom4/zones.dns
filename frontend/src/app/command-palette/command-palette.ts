@@ -32,9 +32,9 @@ const KIND: Record<Kind, { label: string; glyph: string; color: string }> = {
 const PAGES: { title: string; nav: string[]; kw: string }[] = [
   { title: 'Zones', nav: ['/zones'], kw: 'dns records' },
   { title: 'Static hosts', nav: ['/zones/hosts'], kw: 'hosts a record address' },
-  { title: 'DHCP: leases', nav: ['/dhcp/leases'], kw: 'dhcp clients devices' },
-  { title: 'DHCP: reservations', nav: ['/dhcp/reservations'], kw: 'dhcp fixed ip' },
-  { title: 'DHCP: settings', nav: ['/dhcp/settings'], kw: 'dhcp scope' },
+  { title: 'Dhcp: leases', nav: ['/dhcp/leases'], kw: 'dhcp clients devices' },
+  { title: 'Dhcp: reservations', nav: ['/dhcp/reservations'], kw: 'dhcp fixed ip' },
+  { title: 'Dhcp: settings', nav: ['/dhcp/settings'], kw: 'dhcp scope' },
   { title: 'Blocklist: my blocks', nav: ['/blacklist/manual'], kw: 'block allow exceptions' },
   { title: 'Blocklist: lists', nav: ['/blacklist/lists'], kw: 'sources subscriptions' },
   { title: 'DNS log', nav: ['/logs/dns'], kw: 'queries history' },
