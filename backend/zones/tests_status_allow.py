@@ -17,6 +17,7 @@ def _rules():
     return Setting.objects.filter(key=RULES_KEY).values_list('value', flat=True).first() or ''
 
 
+@override_settings(PROXY_CUSTOM_RULES="")  # the shipped default has the connectivity-check exceptions
 class AllowTests(TestCase):
     def setUp(self):
         self.api = APIClient()

@@ -344,7 +344,9 @@ PROXY_BLOCK_ADS = True  # block ad/tracker domains (from Blacklist), ad URLs, an
 PROXY_BLOCK_POPUPS = True  # block popup/popunder scripts and inject window.open / overlay popup protection in HTML pages
 PROXY_HTTPS_MITM = False  # intercept HTTPS traffic with the local Proxy Root CA to filter HTML and block popups inside HTTPS pages
 PROXY_RULE_LISTS = ''  # external ad-block lists (EasyList syntax), `name=https://…` separated by spaces or new lines; downloaded by the proxy every day, see zones/proxy/rules.py
-PROXY_CUSTOM_RULES = ''  # extra rules (one per line): URL substrings/regexes, ##.css-selector cosmetic rules, @@domain exceptions
+# extra rules (one per line): URL substrings/regexes, ##.css-selector cosmetic rules, @@domain exceptions.
+# The default exceptions are the connectivity checks of phones and laptops: a filtered page makes them show the captive-portal popup.
+PROXY_CUSTOM_RULES = '\n'.join(f'@@{h}' for h in ('captive.apple.com', 'connectivitycheck.gstatic.com', 'www.msftconnecttest.com', 'detectportal.firefox.com'))
 # Ports a CONNECT tunnel through the proxy may reach (comma separated, * = any). Not in the GUI: a tunnel to any port lets clients reach
 # mail relays (25) and internal services through the proxy, past the firewall (RFC 9110 9.3.6).
 PROXY_CONNECT_PORTS = os.environ.get('PROXY_CONNECT_PORTS', '443,80,8443')
