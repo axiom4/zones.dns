@@ -83,6 +83,15 @@ button.icon:hover { color: var(--danger); background: color-mix(in srgb, var(--d
 
 .search { width: 280px; max-width: 100%; border-radius: 999px; padding-inline: 1.1rem; }
 
+.rs-field { position: relative; display: flex; align-items: center; flex: 1; }
+.rsearch { display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem; }
+.rsearch input { flex: 1; width: auto; padding-inline: 2.3rem 2.2rem; border-radius: 999px; }
+.rsearch input::-webkit-search-cancel-button { display: none; }
+.rsearch .rs-ico { position: absolute; left: .85rem; color: var(--muted); pointer-events: none; }
+.rsearch:focus-within .rs-ico { color: var(--brand); }
+.rsearch .rs-clear { position: absolute; right: .35rem; width: 1.6rem; height: 1.6rem; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.rsearch .rs-clear:hover { background: var(--hover); color: var(--ink); }
+.rsearch .rs-count { white-space: nowrap; min-width: 5rem; text-align: right; font-size: 13px; }
 .composer { display: flex; gap: .6rem; background: var(--surface); padding: .75rem; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 1rem; flex-wrap: wrap; }
 .composer input { width: 170px; } .composer select { width: 110px; } .composer .grow { flex: 1; min-width: 200px; } .composer .ttl { width: 90px; }
 

@@ -169,8 +169,13 @@
       <h3 class="sub" id="px-rules-h">Your own rules</h3>
       <p class="help">Hide a part of a page, block an address, or exempt a site. They apply when you save.</p>
       @if (customRules().length > RULES_PAGE) {
-        <input class="search" type="search" name="ruleQ" aria-label="Search your rules" placeholder="Search rules" autocomplete="off" spellcheck="false"
-               [ngModel]="ruleQ()" (ngModelChange)="searchRules($event)" [ngModelOptions]="{ standalone: true }">
+        <div class="rsearch" role="search">
+          <span class="rs-field"><svg class="rs-ico" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+          <input type="search" name="ruleQ" aria-label="Search your rules" placeholder="Search by kind, site or text" autocomplete="off" spellcheck="false"
+                 [ngModel]="ruleQ()" (ngModelChange)="searchRules($event)" (keydown.escape)="searchRules('')" [ngModelOptions]="{ standalone: true }">
+          @if (ruleQ()) { <button class="rs-clear" type="button" (click)="searchRules('')" aria-label="Clear search">×</button> }</span>
+          <span class="rs-count soft" role="status">{{ ruleQ().trim() ? ruleMatches().length + ' of ' + customRules().length : customRules().length }} rules</span>
+        </div>
       }
       @if (customRules().length && !ruleMatches().length) {
         <p class="soft">No rule matches the search.</p>
