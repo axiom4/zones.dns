@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **Fixed**
+  - *Proxy*: the CRL and OCSP fetches of the revocation check only reach public addresses, at every redirect (the URL comes from the certificate of the site).
   - *Proxy*: the default `PROXY_CUSTOM_RULES` has `@@` exceptions for the connectivity checks (`captive.apple.com`, `connectivitycheck.gstatic.com`, `www.msftconnecttest.com`, `detectportal.firefox.com`): they go `DIRECT` in the PAC and the proxy does not filter them. The filter added scripts to the `Success` page of Apple, so phones showed the captive-portal popup. An install that already saved its rules must add them (*Never filter a site*).
 - **Changed**
   - The *Devices* section of the menu is called *Dhcp* and sits above *Proxy*.

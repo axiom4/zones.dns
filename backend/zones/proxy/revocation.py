@@ -8,16 +8,20 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
+import http.client
+import socket
 import sys
 import threading
 import time
-import urllib.request
+from urllib.parse import urljoin, urlsplit
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509 import ocsp
 from cryptography.x509.oid import AuthorityInformationAccessOID, ExtensionOID
 from django.conf import settings
+
+from .. import safefetch
 
 MAX_CRL_BYTES = 20 * 1024 * 1024
 MAX_OCSP_BYTES = 64 * 1024
@@ -33,14 +37,43 @@ _inflight = set()
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix='proxy-revocation')
 
 
+class _HttpConn(http.client.HTTPConnection):
+    def __init__(self, host, port, ip, timeout):
+        super().__init__(host, port, timeout=timeout)
+        self._ip = ip
+
+    def connect(self):  # the address that was checked, so a second DNS answer cannot change it
+        self.sock = socket.create_connection((self._ip, self.port), self.timeout)
+
+
 def fetch(url, body=None, limit=MAX_CRL_BYTES):
-    """GET (or POST an OCSP request to) a CA URL; the bytes, at most `limit`."""
-    req = urllib.request.Request(url, data=body, headers={'User-Agent': 'zones-dns/1.0', **({'Content-Type': 'application/ocsp-request'} if body else {})})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        data = r.read(limit + 1)
-    if len(data) > limit:
-        raise OSError(f'{url}: answer larger than {limit} bytes')
-    return data
+    """GET (or POST an OCSP request to) a CA URL; the bytes, at most `limit`. Public addresses only, at every redirect: the URL comes from a certificate."""
+    end = time.monotonic() + 10
+    for _ in range(4):
+        u = urlsplit(url)
+        if u.scheme not in ('http', 'https') or not u.hostname:
+            raise OSError(f'{url}: not an http(s) address')
+        port, left = u.port or (443 if u.scheme == 'https' else 80), end - time.monotonic()
+        if left <= 0:
+            raise OSError(f'{url}: took too long')
+        ip = safefetch._public_ip(u.hostname, port)
+        conn = (safefetch._Conn if u.scheme == 'https' else _HttpConn)(u.hostname, port, ip, left)
+        try:
+            conn.request('POST' if body else 'GET', (u.path or '/') + ('?' + u.query if u.query else ''), body,
+                         {'User-Agent': 'zones-dns/1.0', **({'Content-Type': 'application/ocsp-request'} if body else {})})
+            r = conn.getresponse()
+            if r.status in (301, 302, 303, 307, 308) and r.getheader('Location'):
+                url = urljoin(url, r.getheader('Location'))
+                continue
+            if r.status != 200:
+                raise OSError(f'{url}: HTTP status {r.status}')
+            data = r.read(limit + 1)
+        finally:
+            conn.close()
+        if len(data) > limit:
+            raise OSError(f'{url}: answer larger than {limit} bytes')
+        return data
+    raise OSError(f'{url}: too many redirects')
 
 
 def _ttl(next_update):
@@ -52,6 +85,8 @@ def _ttl(next_update):
 def _key(leaf, issuer):
     der = issuer.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
     return hashlib.sha256(der).hexdigest(), leaf.serial_number
+
+
 
 
 def _urls(cert, oid):

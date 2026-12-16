@@ -953,6 +953,11 @@ class RevocationAndProfileTests(TestCase):
         revocation.reset()
         self.addCleanup(revocation.reset)
 
+    def test_fetch_refuses_private_addresses_and_other_schemes(self):
+        for url in ('http://127.0.0.1/crl', 'http://192.168.1.1/crl', 'http://[::1]/crl', 'http://[::ffff:10.0.0.1]/crl', 'file:///etc/passwd', 'ftp://example.com/crl'):
+            with self.assertRaises(OSError, msg=url):
+                self.rv.fetch(url)
+
     def _pki(self, crl_url=None, ocsp_url=None):
         from datetime import datetime, timedelta, timezone
         from cryptography import x509
