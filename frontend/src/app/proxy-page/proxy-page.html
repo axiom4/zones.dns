@@ -168,9 +168,16 @@
       <app-settings-fields prefix="px" [fields]="blocking" [model]="cfg()" [errs]="errs()" />
       <h3 class="sub" id="px-rules-h">Your own rules</h3>
       <p class="help">Hide a part of a page, block an address, or exempt a site. They apply when you save.</p>
-      @if (customRules().length) {
+      @if (customRules().length > RULES_PAGE) {
+        <input class="search" type="search" name="ruleQ" aria-label="Search your rules" placeholder="Search rules" autocomplete="off" spellcheck="false"
+               [ngModel]="ruleQ()" (ngModelChange)="searchRules($event)" [ngModelOptions]="{ standalone: true }">
+      }
+      @if (customRules().length && !ruleMatches().length) {
+        <p class="soft">No rule matches the search.</p>
+      }
+      @if (ruleMatches().length) {
         <ul class="records" aria-labelledby="px-rules-h">
-          @for (r of customRules(); track r.line) {
+          @for (r of rulesShown(); track r.line) {
             <li>
               <span class="rname">{{ r.kind }}<small class="note-t">{{ r.kind === 'Hide' ? 'on ' + r.where : r.kind === 'Never filter' ? 'no filtering, no inspection' : 'addresses containing this text, or /regex/' }}</small></span>
               <span class="rvalue"><code>{{ r.what }}</code></span>
@@ -178,7 +185,14 @@
             </li>
           }
         </ul>
-      } @else {
+        @if (rulePages() > 1) {
+          <nav class="pager" aria-label="Pages of rules">
+            <button class="ghost" type="button" (click)="goRules(-1)" [disabled]="rulesFrom() === 0">Previous</button>
+            <span class="soft" role="status">{{ rulesFrom() + 1 }}–{{ rulesFrom() + rulesShown().length }} of {{ ruleMatches().length }}</span>
+            <button class="ghost" type="button" (click)="goRules(1)" [disabled]="rulesFrom() + RULES_PAGE >= ruleMatches().length">Next</button>
+          </nav>
+        }
+      } @else if (!customRules().length) {
         <p class="soft">No rules of your own yet.</p>
       }
       <div class="composer" role="group" aria-label="Add a rule" (keydown.enter)="$event.preventDefault(); addRule()">

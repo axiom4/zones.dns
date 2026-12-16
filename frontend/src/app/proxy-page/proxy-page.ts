@@ -144,6 +144,21 @@ export class ProxyPage implements OnDestroy {
     if (i >= 0) return { line, kind: 'Hide', what: line.slice(i + 2), where: line.slice(0, i) || 'every site' };
     return { line, kind: 'Block', what: line, where: '' };
   }));
+  readonly RULES_PAGE = 10;
+  ruleQ = signal('');
+  rulePage = signal(0);
+  ruleMatches = computed(() => {
+    const q = this.ruleQ().trim().toLowerCase();
+    return q ? this.customRules().filter(r => `${r.kind} ${r.where} ${r.what}`.toLowerCase().includes(q)) : this.customRules();
+  });
+  rulePages = computed(() => Math.max(1, Math.ceil(this.ruleMatches().length / this.RULES_PAGE)));
+  rulesShown = computed(() => { // the page is clamped: removing the last rule of the last page lands on the page before
+    const at = Math.min(this.rulePage(), this.rulePages() - 1) * this.RULES_PAGE;
+    return this.ruleMatches().slice(at, at + this.RULES_PAGE);
+  });
+  rulesFrom = computed(() => Math.min(this.rulePage(), this.rulePages() - 1) * this.RULES_PAGE);
+  searchRules(q: string) { this.ruleQ.set(q); this.rulePage.set(0); }
+  goRules(d: number) { this.rulePage.set(Math.min(this.rulePage(), this.rulePages() - 1) + d); }
   newKind: 'hide' | 'block' | 'allow' = 'hide';
   newSite = '';
   newValue = '';

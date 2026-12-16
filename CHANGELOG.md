@@ -6,6 +6,7 @@
 - **Changed**
   - The *Devices* section of the menu is called *Dhcp* and sits above *Proxy*.
 - **Added**
+  - *Proxy*: *Your own rules* has a search box (shown with more than 10 rules) and pages of 10 rules.
   - *DHCP settings*: the other networks are a form, one per network (interface, addresses, gateway, DNS and the other options), in place of the JSON of `DHCP_SUBNETS`.
   - *DHCP*: the settings are a tab of the page (`/dhcp/settings`) instead of a dialog, and the interfaces are chosen in a multiselect with a search box that lists the ones of the server with their addresses (`GET /api/dhcp/interfaces/`).
   - *DHCP*: the page takes the whole width of the screen and adapts to it: more fields a row on large screens, the networks side by side, one column and a Save bar within reach on phones.
