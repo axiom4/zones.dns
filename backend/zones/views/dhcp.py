@@ -131,7 +131,7 @@ class DhcpSettingsView(APIView):
             try:
                 dhcp.leasequery_nets(cand)
             except ValueError as e:
-                raise ValueError(f'DHCP settings: DHCP_LEASEQUERY: {e}')
+                raise ValueError(f'DHCP settings: DHCP_LEASEQUERY: {e}') from e
             if cand.DHCP:
                 dhcp.scopes(cand)
             if cand.DHCP6:
@@ -139,7 +139,7 @@ class DhcpSettingsView(APIView):
             if cand.DHCP_RA:
                 ra.RaConfig.from_settings(cand, [], False)
         except ValueError as e:
-            raise serializers.ValidationError({'detail': str(e)})
+            raise serializers.ValidationError({'detail': str(e)}) from e
         with transaction.atomic():
             for name, val in ser.validated_data.items():
                 Setting.objects.update_or_create(

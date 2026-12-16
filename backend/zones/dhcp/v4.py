@@ -202,7 +202,7 @@ class Config:
             failover_secs = max(0, int(getattr(s, 'DHCP_FAILOVER_SECS', 0) or 0))
             leasequery = leasequery_nets(s)
         except (ValueError, TypeError) as e:
-            raise ValueError(f'DHCP settings: {e} (DHCP_SERVER, DHCP_NETMASK, DHCP_RANGE=first-last, DHCP_ROUTER, DHCP_DNS, DHCP_NTP, DHCP_ROUTES=net=gateway, DHCP_RESERVATIONS=mac=ip, DHCP_LEASEQUERY ...)')
+            raise ValueError(f'DHCP settings: {e} (DHCP_SERVER, DHCP_NETMASK, DHCP_RANGE=first-last, DHCP_ROUTER, DHCP_DNS, DHCP_NTP, DHCP_ROUTES=net=gateway, DHCP_RESERVATIONS=mac=ip, DHCP_LEASEQUERY ...)') from e
         local = interfaces(extra.get('interface', '') if extra else getattr(s, 'DHCP_INTERFACE', ''))
         if extra and local and ('server' not in extra or server not in network):
             raise ValueError(f'DHCP settings: the network {network} with an "interface" needs "server": the address of this host inside it')
@@ -234,7 +234,7 @@ def scopes(s):
         extra = json.loads(s.DHCP_SUBNETS or '[]')
         assert isinstance(extra, list) and all(isinstance(e, dict) and 'network' in e and 'range' in e for e in extra)
     except (ValueError, AssertionError):
-        raise ValueError('DHCP settings: DHCP_SUBNETS is a JSON list of objects with at least "network" and "range"')
+        raise ValueError('DHCP settings: DHCP_SUBNETS is a JSON list of objects with at least "network" and "range"') from None
     out = [Config.from_settings(s)] + [Config.from_settings(s, e) for e in extra]
     for i, a in enumerate(out):
         for b in out[i + 1:]:

@@ -105,7 +105,7 @@ class Command(BaseCommand):
         try:
             srv = await ProxyServer((bind_addr, bind_port), settings_getter=cached_proxy_settings, log=writer, reuse_port=shared).start()
         except OSError as e:
-            raise CommandError(f'Cannot bind TCP {bind_addr}:{bind_port} ({e}).')
+            raise CommandError(f'Cannot bind TCP {bind_addr}:{bind_port} ({e}).') from e
         await asyncio.to_thread(pfilter.run_on_db_pool, resolver._snapshot)
         self.snap = {k: getattr(s, k) for k in BIND_KEYS}
         self.seen = await asyncio.to_thread(DataVersion.version)

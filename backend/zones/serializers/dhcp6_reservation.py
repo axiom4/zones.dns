@@ -23,7 +23,7 @@ def check_row(duid, ip):
     try:
         addr = ipaddress.IPv6Address(str(ip).strip())
     except ValueError:
-        raise ValueError('Not an IPv6 address.')
+        raise ValueError('Not an IPv6 address.') from None
     prefix = dhcp.dhcp_settings().DHCP6_PREFIX
     try:
         net = ipaddress.IPv6Network(prefix) if prefix else None
@@ -58,7 +58,7 @@ class Dhcp6ReservationSerializer(serializers.ModelSerializer):
         try:
             d['duid'], d['ip'] = check_row(d.get('duid', cur and cur.duid), d.get('ip', cur and cur.ip))
         except ValueError as e:
-            raise serializers.ValidationError({'detail': str(e)})
+            raise serializers.ValidationError({'detail': str(e)}) from e
         for field, label in (('duid', 'DUID'), ('ip', 'address')):
             dup = Dhcp6Reservation.objects.filter(**{field: d[field]})
             if cur:

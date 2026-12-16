@@ -184,7 +184,7 @@ def _apply(request, zone):
                     raise ValueError('too long')
                 build_rr(zone.name, rel, rtype, val, ttl or 0)
             except Exception:
-                raise _Abort(RCODE.FORMERR)
+                raise _Abort(RCODE.FORMERR) from None
             if cname_conflict(zone, rel, rtype):
                 continue  # RFC 2136 §3.4.2.2: a CNAME next to other data, or data next to a CNAME, is silently ignored
             if rtype == 'CNAME':

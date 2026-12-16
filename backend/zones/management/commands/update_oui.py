@@ -26,7 +26,7 @@ class Command(BaseCommand):
                     raw = z.read(50_000_000)
             rows = oui.parse_manuf(raw.decode('utf-8', 'replace'))
         except (OSError, EOFError) as e:
-            raise CommandError(f'Download failed: {e}')
+            raise CommandError(f'Download failed: {e}') from e
         if len(rows) < MIN_ROWS:
             raise CommandError(f'Only {len(rows)} usable lines in the file: the table was not changed.')
         self.stdout.write(f'{oui.replace_table(rows)} vendor blocks stored.')

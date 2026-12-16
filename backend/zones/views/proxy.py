@@ -73,12 +73,12 @@ class ProxySettingsView(APIView):
                 try:
                     ipaddress.ip_address(cand.PROXY_ADDRESS)
                 except ValueError:
-                    raise ValueError(f'proxy settings: bad PROXY_ADDRESS {cand.PROXY_ADDRESS!r}')
+                    raise ValueError(f'proxy settings: bad PROXY_ADDRESS {cand.PROXY_ADDRESS!r}') from None
             rules.split_entries(cand.PROXY_RULE_LISTS)
             if not 1 <= int(cand.PROXY_PORT or 8080) <= 65535:
                 raise ValueError('proxy settings: PROXY_PORT must be 1-65535')
         except ValueError as e:
-            raise serializers.ValidationError({'detail': str(e)})
+            raise serializers.ValidationError({'detail': str(e)}) from e
         with transaction.atomic():
             for name, val in ser.validated_data.items():
                 Setting.objects.update_or_create(

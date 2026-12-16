@@ -12,7 +12,7 @@ class Command(BaseCommand):
         try:
             user = get_user_model().objects.get(username=username)
         except get_user_model().DoesNotExist:
-            raise CommandError(f'User {username} does not exist.')
+            raise CommandError(f'User {username} does not exist.') from None
         from django.core.cache import cache
         from rest_framework.authtoken.models import Token
         from zones.models import TotpDevice

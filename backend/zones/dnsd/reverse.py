@@ -12,7 +12,7 @@ def cidr_to_zone(cidr):
     try:
         net = ipaddress.ip_network(cidr.strip(), strict=True)
     except ValueError:
-        raise serializers.ValidationError({'cidr': 'Invalid network: use the address/prefix format, e.g. 10.0.0.0/24.'})
+        raise serializers.ValidationError({'cidr': 'Invalid network: use the address/prefix format, e.g. 10.0.0.0/24.'}) from None
     unit, suffix = (8, 'in-addr.arpa') if net.version == 4 else (4, 'ip6.arpa')
     if net.prefixlen % unit or net.prefixlen == 0 or net.prefixlen == net.max_prefixlen:
         raise serializers.ValidationError({'cidr': 'IPv4: /8, /16 and /24 are supported. IPv6: prefixes that are multiples of 4 (e.g. /48, /64).'})

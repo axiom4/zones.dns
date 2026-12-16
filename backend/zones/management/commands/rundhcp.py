@@ -55,7 +55,7 @@ class Command(BaseCommand):
             cfg6 = Config6.from_settings(s, cfg.search) if s.DHCP6 else None
             racfg = ra.RaConfig.from_settings(s, cfg.search, bool(cfg6 and cfg6.stateful)) if s.DHCP_RA else None
         except ValueError as e:
-            raise CommandError(e)
+            raise CommandError(e) from e
         if (s.DHCP6 or s.DHCP_RA or s.DHCP_UNICAST) and not s.DHCP_INTERFACE:
             raise CommandError('DHCP6, DHCP_RA and DHCP_UNICAST need DHCP_INTERFACE (the interface they work on).')
         ifaces = interfaces(s.DHCP_INTERFACE)  # DHCPv6 and RA work on these, the ones of the first network
@@ -67,7 +67,7 @@ class Command(BaseCommand):
         try:
             self.sync_sockets(wanted or [''])
         except OSError as e:
-            raise CommandError(f'Cannot bind UDP port {port} ({e}): run as root or give the program CAP_NET_BIND_SERVICE, and stop any other DHCP server on this host.')
+            raise CommandError(f'Cannot bind UDP port {port} ({e}): run as root or give the program CAP_NET_BIND_SERVICE, and stop any other DHCP server on this host.') from e
         if cfg6:
             threading.Thread(target=self.loop6, args=(Server6(cfg6), ifaces), daemon=True, name='dhcp6').start()
         if racfg:

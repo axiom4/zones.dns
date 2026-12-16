@@ -68,7 +68,7 @@ def neighbors(interface=''):
     try:
         done = subprocess.run([ip, '-6', 'neigh', 'show'] + (['dev', names[0]] if len(names) == 1 else []), capture_output=True, text=True, timeout=3)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise RuntimeError(f'ip -6 neigh failed: {e}')
+        raise RuntimeError(f'ip -6 neigh failed: {e}') from e
     if done.returncode:
         raise RuntimeError(f'ip -6 neigh failed: {done.stderr.strip() or done.returncode}')
     rows = parse(done.stdout)

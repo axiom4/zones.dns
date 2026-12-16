@@ -29,7 +29,7 @@ class RaConfig:
             dns = [ipaddress.IPv6Address(x) for x in s.DHCP6_DNS.replace(',', ' ').split()]
             prefix = ipaddress.IPv6Network(s.DHCP6_PREFIX) if s.DHCP6_PREFIX else None
         except ValueError as e:
-            raise ValueError(f'RA settings: {e}')
+            raise ValueError(f'RA settings: {e}') from e
         if not 4 <= s.DHCP_RA_INTERVAL <= 1800 or not 0 <= s.DHCP_RA_ROUTER_LIFETIME <= 9000:
             raise ValueError('RA settings: DHCP_RA_INTERVAL is 4-1800 seconds, DHCP_RA_ROUTER_LIFETIME 0-9000 (RFC 4861)')
         if prefix and prefix.prefixlen != 64 and s.DHCP_RA_SLAAC:

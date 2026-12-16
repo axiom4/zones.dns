@@ -59,7 +59,7 @@ def read_ticket(ticket, kind, consume=False):
             raise signing.BadSignature
         user = get_user_model().objects.get(pk=d['u'], is_staff=True, is_active=True)
     except (signing.BadSignature, get_user_model().DoesNotExist):
-        raise MfaError('expired')
+        raise MfaError('expired') from None
     jti = d.get('j')
     if jti and cache.get(f'mfa-ticket-used:{jti}'):
         raise MfaError('expired')
@@ -147,7 +147,7 @@ def use_grant(user, scope, grant):
     try:
         d = signing.loads(grant, salt='mfa-grant', max_age=GRANT_AGE)
     except (signing.BadSignature, TypeError):  # TypeError: not a string (None, or a JSON number from the request body)
-        raise MfaError('grant')
+        raise MfaError('grant') from None
     if d.get('u') != user.pk or d.get('s') != scope or not cache.add('mfa-grant-used:' + hashlib.sha256(grant.encode()).hexdigest(), 1, GRANT_AGE + 60):
         raise MfaError('grant')
 
@@ -237,7 +237,7 @@ def register_passkey(user, credential, name):
         v = verify_registration_response(credential=credential, expected_challenge=challenge, expected_rp_id=settings.WEBAUTHN_RP_ID,
                                          expected_origin=settings.WEBAUTHN_ORIGINS)
     except Exception:
-        raise MfaError('bad_passkey')
+        raise MfaError('bad_passkey') from None
     if len(_b64(v.credential_id)) > 255:
         raise MfaError('bad_passkey')
     return Passkey.objects.create(user=user, credential_id=_b64(v.credential_id), public_key=_b64(v.credential_public_key),

@@ -104,7 +104,7 @@ class TLSStream:
             except ssl.SSLWantReadError:
                 await self._flush()
                 if self._in.eof:
-                    raise ssl.SSLEOFError('the client closed the connection during the TLS handshake')
+                    raise ssl.SSLEOFError('the client closed the connection during the TLS handshake') from None
                 await self._fill(timeout)
 
     def alpn(self):

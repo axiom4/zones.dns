@@ -24,7 +24,7 @@ def check_row(mac, ip, hostname):
     try:
         addr = ipaddress.IPv4Address(str(ip).strip())
     except ValueError:
-        raise ValueError('Not an IPv4 address.')
+        raise ValueError('Not an IPv4 address.') from None
     hostname = (hostname or '').strip().lower()
     if hostname and (dhcp.clean_hostname(hostname.encode()) != hostname or hostname in dhcp.RESERVED_NAMES):
         raise ValueError('Host name: one label of letters, digits and "-", not a reserved name.')
@@ -59,7 +59,7 @@ class DhcpReservationSerializer(serializers.ModelSerializer):
         try:
             d['mac'], d['ip'], d['hostname'] = check_row(mac, ip, host)
         except ValueError as e:
-            raise serializers.ValidationError({'detail': str(e)})
+            raise serializers.ValidationError({'detail': str(e)}) from e
         for field, label in (('mac', 'MAC address'), ('ip', 'address')):
             dup = DhcpReservation.objects.filter(**{field: d[field]})
             if cur:

@@ -16,7 +16,7 @@ class Command(BaseCommand):
         try:
             entries = ddr.parse(settings.DNS_DDR)
         except ValueError as e:
-            raise CommandError(e)
+            raise CommandError(e) from e
         if not entries:
             raise CommandError('DNS_DDR is empty: nothing to announce.')
         w = self.stdout.write

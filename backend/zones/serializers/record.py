@@ -41,7 +41,7 @@ class RecordSerializer(serializers.ModelSerializer):
         try:
             build_rr(get('zone').name, get('name'), get('type'), get('value'), get('ttl') or 0)
         except Exception:
-            raise serializers.ValidationError({'value': f"Invalid RDATA for a {get('type')} record: check the format of the value."})
+            raise serializers.ValidationError({'value': f"Invalid RDATA for a {get('type')} record: check the format of the value."}) from None
         self._conflicts(get('zone'), get('name'), get('type'), get('value'), getattr(self.instance, 'pk', None))
         return d
 

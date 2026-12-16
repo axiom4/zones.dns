@@ -39,7 +39,7 @@ class Command(BaseCommand):
             try:
                 v4, v6, names = asnindex.read_archive(tmp)
             except Exception as e:
-                raise CommandError(f'cannot read the archive ({e}): index left unchanged')
+                raise CommandError(f'cannot read the archive ({e}): index left unchanged') from e
         if len(v4) + len(v6) < MIN_PREFIXES:
             raise CommandError(f'only {len(v4) + len(v6)} prefixes found: index left unchanged')
         n4, n6 = asnindex.write(path, v4, v6, names)

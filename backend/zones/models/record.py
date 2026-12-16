@@ -59,7 +59,7 @@ class Record(models.Model):
         try:
             build_rr(self.zone.name, self.name, self.type, self.value, self.ttl or 0)
         except Exception as e:
-            raise ValidationError({'value': f'Invalid RDATA: {e}'})
+            raise ValidationError({'value': f'Invalid RDATA: {e}'}) from e
         if cname_conflict(self.zone, self.name, self.type, self.pk):
             raise ValidationError({'type': CNAME_ALONE})
 

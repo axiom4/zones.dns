@@ -40,13 +40,13 @@ class WhoisView(APIView):
         try:
             ip = ipaddress.ip_address(request.query_params.get('ip', '').strip())
         except ValueError:
-            raise ValidationError({'ip': 'Not an IP address.'})
+            raise ValidationError({'ip': 'Not an IP address.'}) from None
         if not ip.is_global:
             raise ValidationError({'ip': 'Only public addresses have a WHOIS record.'})  # also keeps this from reaching internal hosts
         try:
             server, text = whois.lookup(str(ip))
         except OSError:
-            raise APIException('The WHOIS server did not answer.')
+            raise APIException('The WHOIS server did not answer.') from None
         return Response({'ip': str(ip), 'server': server, 'text': text})
 
 

@@ -48,7 +48,7 @@ class Command(BaseCommand):
         try:
             ddr.parse(settings.DNS_DDR)  # checked by the resolver on every query: a bad value would leave every query unanswered
         except ValueError as e:
-            raise CommandError(e)
+            raise CommandError(e) from e
         if settings.REDIS_URL:
             from django.core.cache import cache
             from zones import redis_pool

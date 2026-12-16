@@ -38,7 +38,7 @@ def parse(text):
         try:
             ips = [ipaddress.ip_address(h) for h in hints.split(',') if h]
         except ValueError:
-            raise ValueError(f'DNS_DDR: bad address in {e!r}')
+            raise ValueError(f'DNS_DDR: bad address in {e!r}') from None
         if any(a.is_multicast or a.is_loopback or a.is_unspecified for a in ips):  # clients silently discard these (RFC 9463): announcing them is a mistake
             raise ValueError(f'DNS_DDR: multicast, loopback and unspecified addresses are not allowed in {e!r}')
         for key, version in ((IPV4HINT, 4), (IPV6HINT, 6)):

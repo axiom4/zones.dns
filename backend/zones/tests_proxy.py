@@ -1653,7 +1653,7 @@ class MemoryWatchTests(TestCase):
             try:
                 clock['t'], r = next(readings)
             except StopIteration:
-                raise Done
+                raise Done from None
             return r
 
         async def run():
