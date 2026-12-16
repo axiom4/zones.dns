@@ -24,6 +24,7 @@ import {
 } from '../api/functions';
 import { ProxyAllow, ProxyLogGroup, ProxyRuleList, QueryLogClient, ProxySettings, ProxyInfo, ProxyLog, ProxyLogsResponse, ProxyTestResult, Status } from '../api/models';
 import { Autocomplete } from '../lib/autocomplete';
+import { clampPage, matchRules, parseRules } from '../lib/custom-rules';
 import { InView } from '../lib/in-view';
 import { byIp } from '../lib/ip';
 import { DaemonStatusLine } from '../daemon-status/daemon-status';
@@ -138,27 +139,17 @@ export class ProxyPage implements OnDestroy {
   private searchTimer?: ReturnType<typeof setTimeout>;
 
   // Your own rules: kept as one line each in PROXY_CUSTOM_RULES (what the proxy reads), shown and edited as a list
-  customRules = computed(() => (this.cfg().PROXY_CUSTOM_RULES || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
-    if (line.startsWith('@@')) return { line, kind: 'Never filter', what: line.slice(2), where: '' };
-    const i = line.indexOf('##');
-    if (i >= 0) return { line, kind: 'Hide', what: line.slice(i + 2), where: line.slice(0, i) || 'every site' };
-    return { line, kind: 'Block', what: line, where: '' };
-  }));
+  customRules = computed(() => parseRules(this.cfg().PROXY_CUSTOM_RULES || ''));
   readonly RULES_PAGE = 10;
   ruleQ = signal('');
   rulePage = signal(0);
-  ruleMatches = computed(() => {
-    const q = this.ruleQ().trim().toLowerCase();
-    return q ? this.customRules().filter(r => `${r.kind} ${r.where} ${r.what}`.toLowerCase().includes(q)) : this.customRules();
-  });
-  rulePages = computed(() => Math.max(1, Math.ceil(this.ruleMatches().length / this.RULES_PAGE)));
-  rulesShown = computed(() => { // the page is clamped: removing the last rule of the last page lands on the page before
-    const at = Math.min(this.rulePage(), this.rulePages() - 1) * this.RULES_PAGE;
-    return this.ruleMatches().slice(at, at + this.RULES_PAGE);
-  });
-  rulesFrom = computed(() => Math.min(this.rulePage(), this.rulePages() - 1) * this.RULES_PAGE);
+  ruleMatches = computed(() => matchRules(this.customRules(), this.ruleQ()));
+  private rulesAt = computed(() => clampPage(this.rulePage(), this.ruleMatches().length, this.RULES_PAGE));
+  rulePages = computed(() => this.rulesAt().pages);
+  rulesFrom = computed(() => this.rulesAt().from);
+  rulesShown = computed(() => this.ruleMatches().slice(this.rulesFrom(), this.rulesFrom() + this.RULES_PAGE));
   searchRules(q: string) { this.ruleQ.set(q); this.rulePage.set(0); }
-  goRules(d: number) { this.rulePage.set(Math.min(this.rulePage(), this.rulePages() - 1) + d); }
+  goRules(d: number) { this.rulePage.set(this.rulesAt().page + d); }
   newKind: 'hide' | 'block' | 'allow' = 'hide';
   newSite = '';
   newValue = '';

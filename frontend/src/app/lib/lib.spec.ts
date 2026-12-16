@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import nacl from 'tweetnacl';
 import { interfaceNames, matchInterfaces, parseNetworks, setField, toggleName, writeNetworks } from './dhcp-networks.ts';
+import { clampPage, matchRules, parseRules } from './custom-rules.ts';
 import { errorText, fieldErrors } from './error-text.ts';
 import { byMinute } from './activity.ts';
 import { countryName, flag } from './geo-util.ts';
@@ -134,4 +135,27 @@ test('DHCP interface multiselect: names, toggle and search', () => {
   assert.deepEqual(matchInterfaces(found, ['gone0'], '').map(i => i.name), ['bridge0', 'virbr1', 'gone0']);
   assert.deepEqual(matchInterfaces(found, [], '192.168.1').map(i => i.name), ['bridge0']);
   assert.deepEqual(matchInterfaces(found, [], 'VIR').map(i => i.name), ['virbr1']);
+});
+
+test('parseRules: @@ never filter, ## hide (empty site: every site), the rest block; blank lines go', () => {
+  const r = parseRules('@@bank.example\n\n  ##.ad  \nsite.example##.box\n/ads/\r\n');
+  assert.deepEqual(r.map(x => [x.kind, x.where, x.what]), [['Never filter', '', 'bank.example'], ['Hide', 'every site', '.ad'], ['Hide', 'site.example', '.box'], ['Block', '', '/ads/']]);
+  assert.deepEqual(parseRules(''), []);
+});
+
+test('matchRules: kind, site or text, case ignored; an empty search keeps all', () => {
+  const r = parseRules('@@bank.example\nsite.example##.Box\n/ads/');
+  assert.equal(matchRules(r, '  ').length, 3);
+  assert.deepEqual(matchRules(r, 'BOX').map(x => x.line), ['site.example##.Box']);
+  assert.deepEqual(matchRules(r, 'never').map(x => x.line), ['@@bank.example']);
+  assert.deepEqual(matchRules(r, 'site.example').map(x => x.line), ['site.example##.Box']);
+  assert.equal(matchRules(r, 'zzz').length, 0);
+});
+
+test('clampPage: a page past the end falls back to the last; no rules is one empty page', () => {
+  assert.deepEqual(clampPage(0, 0, 10), { page: 0, pages: 1, from: 0 });
+  assert.deepEqual(clampPage(0, 10, 10), { page: 0, pages: 1, from: 0 });
+  assert.deepEqual(clampPage(1, 11, 10), { page: 1, pages: 2, from: 10 });
+  assert.deepEqual(clampPage(5, 11, 10), { page: 1, pages: 2, from: 10 });
+  assert.deepEqual(clampPage(-1, 25, 10), { page: 0, pages: 3, from: 0 });
 });
