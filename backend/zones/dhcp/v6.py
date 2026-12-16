@@ -194,7 +194,7 @@ class Config6:
             pref = int(getattr(s, 'DHCP6_PREFERENCE', 0) or 0)
             leasequery = tuple(n for n in dhcp.leasequery_nets(s) if n.version == 6)
         except ValueError as e:
-            raise ValueError(f'DHCPv6 settings: {e}')
+            raise ValueError(f'DHCPv6 settings: {e}') from e
         if first and not (first <= last and prefix and first in prefix and last in prefix):
             raise ValueError('DHCPv6 settings: DHCP6_POOL is first-last inside DHCP6_PREFIX')
         if pd and not (pd.prefixlen < s.DHCP6_PD_LEN <= 64):
@@ -526,6 +526,7 @@ class Server6:
                         for val in qs.values_list('value', flat=True):
                             sync_pd_route(val, interface=self.cfg.interface, add=False, enabled=self.cfg.pd_routes)
                     qs.delete()
+        return None
 
     def _decline(self, o, duid, now):
         max_declined = max(1, (int(self.cfg.na_last) - int(self.cfg.na_first) + 1) // 2) if self.cfg.na_first and self.cfg.na_last else 0

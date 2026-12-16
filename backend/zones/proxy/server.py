@@ -908,6 +908,7 @@ class Client:
             await send(403, 'text/html; charset=utf-8', f'<!doctype html><title>Blocked</title><!-- blocked by {header_val} -->'.encode())
         else:
             await send(200, 'application/json; charset=utf-8', SURROGATE_JSON)
+        return None
 
     async def local(self, ex, s):
         """/wpad.dat, /proxy.pac, /ca.crt (/ca.pem) and /proxy.mobileconfig asked directly of the proxy port. True when answered."""
@@ -1251,6 +1252,7 @@ class Client:
             await self.abort(ex)
             return
         self.log(info.log_method, info.host, info.full_url, 'allowed', status, ctype.partition(';')[0] or 'stream', info.t0)
+        return None
 
     async def page(self, info, status, reason, rh, raw_body):
         """A whole answer in hand (an HTML page to filter, or the tests' stand-in): filtered when it is a page, then sent with its length."""

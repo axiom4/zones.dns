@@ -216,6 +216,7 @@ class PooledTCPServer(_Pooled, TCPServer):
             if not self._room.acquire(blocking=False):
                 return self._drop(conn)  # more queries waiting than the workers can take (flood protection): the client retries
             self._pool.submit(self._answer, conn, query)
+        return None
 
     def _proxy_header(self, conn):
         """DNS_PROXY_PROTOCOL: a connection from this machine (nginx for DNS over TLS, the DoH view) may start with a PROXY protocol v1 line that
